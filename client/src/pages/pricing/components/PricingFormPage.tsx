@@ -18,7 +18,7 @@ import { changedFieldCount } from '../../../utils/forms';
 import { formatNumber } from '../../../utils/format';
 import {
   EMPTY_PRICING, NUMERIC_KEYS, type PricingForm,
-  PRICING_STATUS, SUPERVISION_RESET, TARIFF_RESET, WEIGHT_UNIT_OPTIONS, type BulkField,
+  PRICING_STATUS, SUPERVISION_RESET, TARIFF_RESET, WEIGHT_UNIT_OPTIONS,
 } from '../utils/consts';
 import {
   derivePricing, pricingToForm, fetchFxRate, routeIncotermPrices,
@@ -31,7 +31,6 @@ import {
 } from '../../../api';
 import { PricingHistoryDrawer } from './PricingHistoryDrawer';
 import { PricingFormActions } from './PricingFormActions';
-import { PricingBulkUpdateDialog } from './PricingBulkUpdateDialog';
 import { PricingArchiveDialog } from './PricingArchiveDialog';
 import { usePricingArchive } from '../hooks/usePricingArchive';
 import { savePricingsAsPdf } from '../utils/pricingSheet';
@@ -153,7 +152,6 @@ export const PricingFormPage = () => {
   const [error, setError] = useState('');
   const [form, setForm] = useState<PricingForm>(EMPTY_PRICING);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [bulkField, setBulkField] = useState<BulkField | null>(null);
   const { archiveTargets, requestArchive, confirmArchive, cancelArchive, archiving } = usePricingArchive();
 
   const { data: items = [] } = useQuery({ queryKey: ['items'], queryFn: () => getItems() });
@@ -325,9 +323,7 @@ export const PricingFormPage = () => {
             <PricingFormActions
               pricing={p}
               hasUnsavedChanges={dirty}
-              onDuplicate={() => navigate(`/pricing/new?from=${p.id}`)}
               onSaveAsPdf={() => savePricingsAsPdf([p])}
-              onUpdate={setBulkField}
               onArchive={() => requestArchive([p], backToList)}
             />
           )}
@@ -528,9 +524,6 @@ export const PricingFormPage = () => {
         <Button type="submit" variant="contained" disabled={!canSave} size="large">Save</Button>
       </Box>
       {isEdit && <PricingHistoryDrawer pricingId={pricingId} open={historyOpen} onClose={() => setHistoryOpen(false)} />}
-      {isEdit && p && (
-        <PricingBulkUpdateDialog field={bulkField} rows={[p]} onClose={() => setBulkField(null)} onDone={() => {}} />
-      )}
       <PricingArchiveDialog rows={archiveTargets} busy={archiving} onConfirm={confirmArchive} onCancel={cancelArchive} />
     </Box>
   );

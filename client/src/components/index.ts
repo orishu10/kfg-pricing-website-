@@ -23,3 +23,4 @@ export type { SectionNavItem } from './sectionNav/SectionNav';
 export { SegmentedControl } from './segmentedControl/SegmentedControl';
 export { ToastProvider } from './toast/ToastProvider';
 export { useToast } from './toast/useToast';
+export { DuplicateSelectedButton } from './duplicateSelectedButton/DuplicateSelectedButton';

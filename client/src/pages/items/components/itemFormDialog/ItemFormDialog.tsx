@@ -1,9 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Tooltip from '@mui/material/Tooltip';
-import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import { AppDialog, CommonInput, CommonSelect, FormSection } from '../../../../components';
 import { changedFieldCount } from '../../../../utils/forms';
@@ -22,8 +18,6 @@ interface ItemFormDialogProps {
   saving?: boolean;
   onClose: () => void;
   onSubmit: (data: NewItem) => void;
-  onDuplicate: (item: Item) => void;
-  onDelete: (item: Item) => void;
 }
 
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
@@ -56,7 +50,7 @@ const toForm = (it: Item | null): ItemForm =>
     : EMPTY_ITEM_FORM;
 
 export const ItemFormDialog = ({
-  open, initial, isEdit, suppliers, error, saving, onClose, onSubmit, onDuplicate, onDelete,
+  open, initial, isEdit, suppliers, error, saving, onClose, onSubmit,
 }: ItemFormDialogProps) => {
   const [form, setForm] = useState(EMPTY_ITEM_FORM);
   const [submitted, setSubmitted] = useState(false);
@@ -106,21 +100,6 @@ export const ItemFormDialog = ({
         ? partyLabel(supplierName.short_name, supplierName.name)
         : 'New item';
 
-  const savedItem = isEdit ? initial : null;
-  const actionsLocked = changedCount > 0 || !!saving;
-  const itemActions = savedItem && (
-    <Tooltip title={changedCount > 0 ? 'Save your changes first' : ''}>
-      <Box component="span" sx={{ display: 'flex', gap: 1 }}>
-        <Button variant="outlined" startIcon={<ContentCopyIcon />} disabled={actionsLocked} onClick={() => onDuplicate(savedItem)}>
-          Duplicate
-        </Button>
-        <Button variant="outlined" color="error" startIcon={<DeleteOutlineIcon />} disabled={actionsLocked} onClick={() => onDelete(savedItem)}>
-          Delete
-        </Button>
-      </Box>
-    </Tooltip>
-  );
-
   return (
     <AppDialog
       open={open}
@@ -133,7 +112,6 @@ export const ItemFormDialog = ({
       saving={saving}
       changedCount={changedCount}
       submitDisabled={submitted && hasErrors}
-      footerStart={itemActions}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
         <FormSection label="Item">

@@ -1,7 +1,7 @@
 import { ItemFormDialog } from './components/itemFormDialog/ItemFormDialog';
 import { useItemsPage } from './hooks/useItemsPage';
 import { ITEM_FIELD_LABELS } from './utils/consts';
-import { ConfirmDialog, DataTable, ErrorAlert, PageHeader, type Column } from '../../components';
+import { ConfirmDialog, DataTable, DuplicateSelectedButton, ErrorAlert, PageHeader, type Column } from '../../components';
 import { formatNumber, partyLabel } from '../../utils/format';
 import type { Item } from '../../api';
 
@@ -34,7 +34,7 @@ export const ItemsPage = () => {
     items, suppliers, search, setSearch,
     dialogOpen, dialogInitial, isEditing, openAdd, openEdit, openDuplicate, closeDialog,
     error, handleSubmit, handleImport, saving,
-    deleteTarget, setDeleteTarget, confirmDelete,
+    bulkDeleteTargets, setBulkDeleteTargets, confirmBulkDelete, bulkDeleting,
   } = useItemsPage();
 
   return (
@@ -55,6 +55,11 @@ export const ItemsPage = () => {
         getRowId={(i) => i.id}
         fitWidth
         singleLineRows
+        selectable
+        renderBulkActions={(selected) => (
+          <DuplicateSelectedButton selectedCount={selected.length} onDuplicate={() => openDuplicate(selected[0])} />
+        )}
+        onDeleteMany={setBulkDeleteTargets}
         onRowClick={openEdit}
         emptyMessage="No items."
       />
@@ -68,18 +73,16 @@ export const ItemsPage = () => {
         saving={saving}
         onClose={closeDialog}
         onSubmit={handleSubmit}
-        onDuplicate={openDuplicate}
-        onDelete={(i) => setDeleteTarget({ id: i.id, name: i.name })}
       />
 
       <ConfirmDialog
-        open={!!deleteTarget}
-        title="Delete item?"
-        target={deleteTarget?.name}
-        message="Its pricing records are removed too. This cannot be undone."
-        confirmLabel="Delete"
-        onConfirm={confirmDelete}
-        onCancel={() => setDeleteTarget(null)}
+        open={bulkDeleteTargets.length > 0}
+        title={`Delete ${bulkDeleteTargets.length} item${bulkDeleteTargets.length === 1 ? '' : 's'}?`}
+        message="Their pricing records are removed too. This cannot be undone."
+        confirmLabel={`Delete ${bulkDeleteTargets.length}`}
+        busy={bulkDeleting}
+        onConfirm={confirmBulkDelete}
+        onCancel={() => setBulkDeleteTargets([])}
       />
     </>
   );

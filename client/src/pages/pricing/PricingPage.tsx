@@ -87,6 +87,7 @@ export const PricingPage = () => {
             selectedCount={selected.length}
             onUpdate={(field) => openBulkUpdate(field, selected, clear)}
             onSaveAsPdf={() => saveAsPdf(selected)}
+            onDuplicate={() => navigate(`/pricing/new?from=${selected[0].id}`)}
             onArchive={() => requestArchive(selected, clear)}
           />
         )}

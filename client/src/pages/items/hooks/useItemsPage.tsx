@@ -10,14 +10,14 @@ export const useItemsPage = () => {
   const [error, setError] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
-  const [dupSource, setDupSource] = useState<Item | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [duplicateSource, setDuplicateSource] = useState<Item | null>(null);
+  const [bulkDeleteTargets, setBulkDeleteTargets] = useState<Item[]>([]);
 
   const { data: items = [], isError } = useQuery({ queryKey: ['items'], queryFn: () => getItems() });
   const { data: suppliers = [] } = useQuery({ queryKey: ['suppliers'], queryFn: getSuppliers });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['items'] });
-  const closeDialog = () => { setDialogOpen(false); setEditing(null); setDupSource(null); setError(''); };
+  const closeDialog = () => { setDialogOpen(false); setEditing(null); setDuplicateSource(null); setError(''); };
 
   const onError = (fallback: string) => (err: unknown) => {
     const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
@@ -44,31 +44,40 @@ export const useItemsPage = () => {
     onError: onError('Failed to update item'),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: ({ id }: { id: string; name: string }) => deleteItem(id),
-    onSuccess: (_, { name }) => {
-      invalidate();
-      showToast({ title: `Item ${name} deleted`, variant: 'info' });
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (rows: Item[]) => {
+      const failed: string[] = [];
+      for (const row of rows) {
+        try {
+          await deleteItem(row.id);
+        } catch {
+          failed.push(row.name);
+        }
+      }
+      return { deleted: rows.length - failed.length, failed };
     },
-    onError: () => setError('Failed to delete item'),
+    onSuccess: ({ deleted, failed }) => {
+      setBulkDeleteTargets([]);
+      invalidate();
+      if (deleted > 0) showToast({ title: `${deleted} item${deleted === 1 ? '' : 's'} deleted`, variant: 'info' });
+      if (failed.length > 0) setError(`Failed to delete ${failed.length}: ${failed.slice(0, 5).join(', ')}${failed.length > 5 ? '…' : ''}`);
+    },
   });
 
-  const openAdd = () => { setEditing(null); setDupSource(null); setError(''); setDialogOpen(true); };
-  const openEdit = (item: Item) => { setEditing(item); setDupSource(null); setError(''); setDialogOpen(true); };
-  const openDuplicate = (item: Item) => { setEditing(null); setDupSource(item); setError(''); setDialogOpen(true); };
+  const confirmBulkDelete = () => {
+    if (bulkDeleteTargets.length === 0) return;
+    setError('');
+    bulkDeleteMutation.mutate(bulkDeleteTargets);
+  };
+
+  const openAdd = () => { setEditing(null); setDuplicateSource(null); setError(''); setDialogOpen(true); };
+  const openEdit = (item: Item) => { setEditing(item); setDuplicateSource(null); setError(''); setDialogOpen(true); };
+  const openDuplicate = (item: Item) => { setEditing(null); setDuplicateSource(item); setError(''); setDialogOpen(true); };
 
   const handleSubmit = (data: NewItem) => {
     setError('');
     if (editing) updateMutation.mutate({ id: editing.id, data });
     else createMutation.mutate(data);
-  };
-
-  const confirmDelete = () => {
-    if (!deleteTarget) return;
-    setError('');
-    deleteMutation.mutate(deleteTarget);
-    setDeleteTarget(null);
-    closeDialog();
   };
 
   const num = (v?: string) => {
@@ -122,11 +131,12 @@ export const useItemsPage = () => {
     suppliers,
     search, setSearch,
     dialogOpen, openAdd, openEdit, openDuplicate, closeDialog,
-    dialogInitial: editing ?? dupSource,
+    dialogInitial: editing ?? duplicateSource,
     isEditing: !!editing,
     error: error || (isError ? 'Failed to load items' : ''),
     handleSubmit, handleImport,
     saving: createMutation.isPending || updateMutation.isPending,
-    deleteTarget, setDeleteTarget, confirmDelete,
+    bulkDeleteTargets, setBulkDeleteTargets, confirmBulkDelete,
+    bulkDeleting: bulkDeleteMutation.isPending,
   };
 };
