@@ -388,7 +388,7 @@ export const PricingFormPage = () => {
               <Fld label="Unit Weight" value={form.unit_weight} readOnly />
               <Fld label="Units / Case" value={form.units_in_case} readOnly />
               <Fld label="Cases / Pallet" value={form.cases_per_pallet} readOnly />
-              <Fld label="Cases / FCL" value={form.cases_in_fcl} readOnly />
+              <Fld label="Cases / FL" value={form.cases_in_fcl} readOnly />
             </Box>
             <Box sx={gridSx(4)}>
               <Fld label="FOB" value={form.fob} readOnly unit={sym} />

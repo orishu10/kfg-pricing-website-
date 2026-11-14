@@ -98,7 +98,7 @@ export const buildPricingSheetHtml = (p: Pricing): string => {
       ${fld('Unit Weight', g('unit_weight'))}
       ${fld('Units / Case', g('units_in_case'))}
       ${fld('Cases / Pallet', g('cases_per_pallet'))}
-      ${fld('Cases / FCL', g('cases_in_fcl'))}
+      ${fld('Cases / FL', g('cases_in_fcl'))}
     </div>
     <div class="grid g4">
       ${fld('FOB', g('fob'), sym)}

@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS items (
     units_in_case        INTEGER,
     unit_weight          NUMERIC(14, 4),
     cases_per_pallet     INTEGER,
+    cases_in_fcl_palletized INTEGER,
     pallets_per_fcl      INTEGER,
 
     -- Supplier pricing (some auto-calculated in the UI)

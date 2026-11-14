@@ -74,6 +74,7 @@ export interface Item {
   units_in_case: number | null;
   unit_weight: N;
   cases_per_pallet: number | null;
+  cases_in_fcl_palletized: number | null;
   pallets_per_fcl: number | null;
 
   // Supplier pricing
@@ -110,6 +111,7 @@ export interface NewItem {
   units_in_case: number | null;
   cases_per_pallet: number | null;
   cases_in_fcl: number | null;
+  cases_in_fcl_palletized: number | null;
 }
 
 // Customers
@@ -139,6 +141,7 @@ export interface ItemUpdate {
   units_in_case: number | null;
   cases_per_pallet: number | null;
   cases_in_fcl: number | null;
+  cases_in_fcl_palletized: number | null;
 }
 
 // Items
