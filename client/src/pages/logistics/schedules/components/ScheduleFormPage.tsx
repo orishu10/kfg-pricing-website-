@@ -8,7 +8,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { useAuth } from '../../../../context/auth';
 import { ErrorAlert, LoadingPage } from '../../../../components';
 import { useLookups } from '../../../../hooks/useLookups';
-import { useUnsavedWork } from '../../../../hooks/useUnsavedWork';
+import { SKIP_UNSAVED_PROMPT, useUnsavedWork } from '../../../../hooks/useUnsavedWork';
 import { changedFieldCount } from '../../../../utils/forms';
 import { FormField, FormSelect, FormPanel, gridSx } from '../../components/form';
 import { EMPTY_SCHEDULE, type ScheduleForm } from '../utils/consts';
@@ -45,7 +45,6 @@ export const ScheduleFormPage = () => {
   }
 
   const initialForm = s ? scheduleToForm(s) : EMPTY_SCHEDULE;
-  useUnsavedWork(changedFieldCount(form, initialForm) > 0);
 
   const set = (k: keyof ScheduleForm) => (v: string) => setForm((prev) => ({ ...prev, [k]: v }));
 
@@ -53,28 +52,30 @@ export const ScheduleFormPage = () => {
     const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
     setError(msg || fallback);
   };
-  const done = () => {
-    queryClient.invalidateQueries({ queryKey: ['schedules'] });
-    navigate('/logistics/schedules');
-  };
+  const refreshSchedules = () => queryClient.invalidateQueries({ queryKey: ['schedules'] });
+  const backToList = () => navigate('/logistics/schedules', { state: SKIP_UNSAVED_PROMPT });
 
   const createMutation = useMutation({
     mutationFn: (data: ScheduleInput) => createSchedule(data),
-    onSuccess: done,
+    onSuccess: refreshSchedules,
     onError: onError('Failed to create schedule'),
   });
   const updateMutation = useMutation({
     mutationFn: (data: ScheduleInput) => updateSchedule(scheduleId!, data),
-    onSuccess: done,
+    onSuccess: refreshSchedules,
     onError: onError('Failed to update schedule'),
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async () => {
     setError('');
     const payload: ScheduleInput = { ...form, created_by: username ?? '', updated_by: username ?? '' };
-    if (isEdit) updateMutation.mutate(payload);
-    else createMutation.mutate(payload);
+    await (isEdit ? updateMutation : createMutation).mutateAsync(payload);
+  };
+  useUnsavedWork(changedFieldCount(form, initialForm) > 0, save);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    save().then(backToList, () => undefined);
   };
 
   if (sourceId && sourceQuery.isLoading) return <LoadingPage />;

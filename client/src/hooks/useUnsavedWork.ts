@@ -1,15 +1,32 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
-let openEditors = 0;
+type SaveHandler = () => Promise<void>;
 
-export const hasUnsavedWork = () => openEditors > 0;
+interface OpenEditor {
+  save: () => SaveHandler | undefined;
+}
 
-export const useUnsavedWork = (dirty: boolean) => {
+const openEditors: OpenEditor[] = [];
+
+export const SKIP_UNSAVED_PROMPT = { skipUnsavedPrompt: true } as const;
+
+export const hasUnsavedWork = () => openEditors.length > 0;
+
+export const latestSaveHandler = (): SaveHandler | undefined =>
+  openEditors[openEditors.length - 1]?.save();
+
+export const useUnsavedWork = (dirty: boolean, save?: SaveHandler) => {
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+
   useEffect(() => {
     if (!dirty) return;
-    openEditors += 1;
+    const editor: OpenEditor = { save: () => saveRef.current };
+    openEditors.push(editor);
     return () => {
-      openEditors -= 1;
+      openEditors.splice(openEditors.indexOf(editor), 1);
     };
   }, [dirty]);
 };

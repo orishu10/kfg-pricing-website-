@@ -22,6 +22,7 @@ export interface Customer extends PartyProfile {
   id: string;
   name: string;
   currency: string | null; // USD / EUR / ILS — drives the pricing form
+  us_tariff_applies: boolean;
   created_at: string;
 }
 
@@ -29,10 +30,13 @@ export interface Supplier extends PartyProfile {
   id: string;
   name: string;
   currency: string | null; // USD / EUR / ILS — the currency its prices are quoted in
+  requires_supervision: boolean;
   created_at: string;
 }
 
-export interface PartyPayload extends PartyProfile {
+export type PartyPricingFlag = 'us_tariff_applies' | 'requires_supervision';
+
+export interface PartyPayload extends PartyProfile, Partial<Record<PartyPricingFlag, boolean>> {
   name: string;
   currency: string | null;
 }
@@ -152,13 +156,16 @@ export interface Pricing {
   customer_id: string;
   item_id: string;
   kfg_sku: string | null;
+  brand: string | null;
   status: string | null;
 
   // joined (read-only)
   customer_name?: string;
   customer_short_name?: string | null;
+  us_tariff_applies?: boolean;
   supplier_name?: string;
   supplier_short_name?: string | null;
+  requires_supervision?: boolean;
   description?: string;
   size?: string | null;
 
@@ -176,6 +183,7 @@ export interface Pricing {
   route: string | null;
   container_type: string | null;
   incoterms_supplier: string | null;
+  incoterms_customer: string | null;
 
   fob: N; cif: N; dap: N; ddp: N;
 
@@ -227,7 +235,23 @@ export const createPricing = async (data: PricingInput) =>
   (await api.post<Pricing>('/pricing', data)).data;
 export const updatePricing = async (id: string, data: PricingInput) =>
   (await api.put<Pricing>(`/pricing/${id}`, data)).data;
-export const deletePricing = async (id: string) => api.delete(`/pricing/${id}`);
+export const archivePricings = async (ids: string[], updatedBy: string) =>
+  (await api.patch<{ archived: number; notFound: number }>('/pricing/archive', { ids, updated_by: updatedBy })).data;
+
+export interface PricingFieldChange {
+  from: string | number | null;
+  to: string | number | null;
+}
+
+export interface PricingHistoryEntry {
+  id: number;
+  changed_by: string | null;
+  changed_at: string;
+  changes: Record<string, PricingFieldChange>;
+}
+
+export const getPricingHistory = async (id: string) =>
+  (await api.get<PricingHistoryEntry[]>(`/pricing/${id}/history`)).data;
 
 export interface Route {
   id: string;
@@ -451,7 +475,8 @@ export type LookupCategory =
   | 'container'
   | 'shipping_line'
   | 'sea_port'
-  | 'payment_terms';
+  | 'payment_terms'
+  | 'brand';
 
 export interface LookupOption {
   id: number;

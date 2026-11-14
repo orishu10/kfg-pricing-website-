@@ -1,6 +1,7 @@
 import type { Pricing } from '../../../api';
 import { fmtDate, symbol } from './helpers';
 import { formatNumber } from '../../../utils/format';
+import { printDocuments } from '../../../utils/print';
 
 const esc = (v: unknown): string =>
   String(v ?? '')
@@ -181,3 +182,5 @@ export const buildPricingSheetHtml = (p: Pricing): string => {
 </body>
 </html>`;
 };
+
+export const savePricingsAsPdf = (rows: Pricing[]) => printDocuments(rows.map(buildPricingSheetHtml));

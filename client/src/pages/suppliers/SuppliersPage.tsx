@@ -1,6 +1,6 @@
 import { useSuppliersPage } from './hooks/useSuppliersPage';
 import {
-  ConfirmDialog, DataTable, ErrorAlert, PartyFormDialog, type Column,
+  ConfirmDialog, DataTable, ErrorAlert, PartyFormDialog, SUPPLIER_PRICING_FLAG, type Column,
 } from '../../components';
 import { partyLabel } from '../../utils/format';
 import type { Supplier } from '../../api';
@@ -62,6 +62,7 @@ export const SuppliersPage = () => {
         onClose={closeDialog}
         onSubmit={handleSubmit}
         onDelete={requestDelete}
+        pricingFlag={SUPPLIER_PRICING_FLAG}
       />
 
       <ConfirmDialog

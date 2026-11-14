@@ -31,6 +31,7 @@ export const MODULES: NavModule[] = [
       { label: 'Shipping Lines', path: '/shipping-lines', ready: true },
       { label: 'Sea Ports', path: '/sea-ports', ready: true },
       { label: 'Payment Terms', path: '/payment-terms', ready: true },
+      { label: 'Brands', path: '/brands', ready: true },
     ],
   },
   { label: 'Pricing', path: '/pricing', requires: 'pricing', ready: true, children: [] },

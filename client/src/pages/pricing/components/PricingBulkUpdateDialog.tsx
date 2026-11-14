@@ -5,7 +5,7 @@ import Typography from '@mui/material/Typography';
 import { useAuth } from '../../../context/auth';
 import { AppDialog, CommonInput, useToast } from '../../../components';
 import { formatNumber } from '../../../utils/format';
-import { pricingToForm, derivePricing, pricingLabel } from '../utils/helpers';
+import { pricingToForm, derivePricing, pricingLabel, bulkTargetRows } from '../utils/helpers';
 import { BULK_FIELD_META, BULK_PREVIEW_LIMIT, type BulkField } from '../utils/consts';
 import { updatePricing, type Pricing } from '../../../api';
 
@@ -16,7 +16,8 @@ interface PricingBulkUpdateDialogProps {
   onDone: () => void;
 }
 
-export const PricingBulkUpdateDialog = ({ field, rows, onClose, onDone }: PricingBulkUpdateDialogProps) => {
+export const PricingBulkUpdateDialog = ({ field, rows: selectedRows, onClose, onDone }: PricingBulkUpdateDialogProps) => {
+  const rows = bulkTargetRows(field, selectedRows);
   const { username } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -72,7 +73,7 @@ export const PricingBulkUpdateDialog = ({ field, rows, onClose, onDone }: Pricin
       error={error}
       saving={applyMutation.isPending}
       submitLabel={`Apply to ${rows.length}`}
-      submitDisabled={value.trim() === ''}
+      submitDisabled={value.trim() === '' || rows.length === 0}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <CommonInput

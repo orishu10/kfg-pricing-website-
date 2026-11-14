@@ -65,6 +65,7 @@ React 19 + Vite (port 5173) → Express + PostgreSQL (port 3001). Vite proxies `
 - **Pages** (lazy-loaded): `SignInPage`, `HomePage`, `UsersPage`, `FormatsPage`, `CustomersPage`, `SuppliersPage`, `ItemsPage`, `ListsPage` (one per lookup category), `PricingPage` + `PricingFormPage`, and the logistics set — `WeeklyShipmentsPage`, `SchedulesPage`, `RoutesPage` and their form pages.
 - **Module landing**: `/dbm` and `/logistics` have no hub page — they redirect (`Navigate replace`) to their first section, `/customers` and `/logistics/weekly-shipments`. The module tab stays highlighted because `AppLayout` matches a module by its children too.
 - **Styling**: MUI v6 with custom theme (`theme.ts`): primary `#c41230`, background `#c8c8c8`, no button text-transform.
+- **Unsaved changes**: the app uses a data router (`createBrowserRouter`) so `UnsavedChangesPrompt` can `useBlocker`. Any editor calls `useUnsavedWork(dirty, save?)`; leaving the page while dirty asks "Save changes?" (Save runs the registered `save` then continues, Don't Save discards) and closing the tab triggers the browser warning. After a successful in-page save, navigate with `{ state: SKIP_UNSAVED_PROMPT }` so the prompt doesn't fire on the now-stale dirty check.
 - **Shared inputs** (`components/`): `CommonInput` renders a show/hide eye toggle for `type="password"` and delegates `type="date"` to `DateInput`. `DateInput` is a custom calendar popover over plain `YYYY-MM-DD` strings — use it for every date field instead of a native `type="date"` input.
 
 ### Server (`server/src/`)
@@ -72,6 +73,7 @@ React 19 + Vite (port 5173) → Express + PostgreSQL (port 3001). Vite proxies `
 - `db.ts`: Single `pg.Pool` shared across all routes.
 - Routes use parameterized `pool.query` calls only — no ORM. The `items.ts` route uses a local `n()` helper to safely convert empty strings to `null` for `NUMERIC` fields.
 - Suppliers route wraps create + link in a DB transaction for atomicity.
+- Pricing records are never deleted — there is no DELETE route. `PATCH /api/pricing/archive` (`{ ids, updated_by }`) sets `status = 'Archive'` and writes a `pricing_history` entry per row; the list hides archived rows unless "Show archived" is on.
 - Auth: `POST /api/auth/login` → bcrypt verify → JWT (7-day expiry). `POST /api/auth/verify` validates existing tokens.
 
 ### Route validity alerts
@@ -98,6 +100,17 @@ takes the raw body through `express.raw` (10 MB cap, extension allowlist),
 `GET`/`DELETE /api/routes/:id/file` download and remove it. The form holds the
 picked file in state and applies it only after the route itself saves, so a new
 route gets an id first.
+
+### Pricing rules & history
+Status is `Draft` / `Active` / `Archive`. Both incoterms on a pricing are read-only
+copies of the customer and supplier cards, refreshed when the customer or item is
+picked. US Tariff is editable only when the customer's `us_tariff_applies` is set,
+Supervision only when the supplier's `requires_supervision` is set (both toggled on
+the party card); picking a party without the flag clears those inputs, but loading an
+existing pricing never rewrites it. `brand` is a `lookup_options` category (DBM >
+Brands). `PUT /api/pricing/:id` diffs the row inside a transaction and appends the
+changed columns as `{from, to}` JSON to `pricing_history`; the form's History drawer
+reads `GET /api/pricing/:id/history`.
 
 ### Database schema (`db/schema.sql`)
 Five core tables: `users`, `customers`, `suppliers`, `customer_suppliers` (junction), `items`.

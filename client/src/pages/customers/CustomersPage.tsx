@@ -1,6 +1,6 @@
 import { useCustomersPage } from './hooks/useCustomersPage';
 import {
-  ConfirmDialog, DataTable, ErrorAlert, PartyFormDialog, type Column,
+  ConfirmDialog, DataTable, ErrorAlert, PartyFormDialog, CUSTOMER_PRICING_FLAG, type Column,
 } from '../../components';
 import { partyLabel } from '../../utils/format';
 import type { Customer } from '../../api';
@@ -62,6 +62,7 @@ export const CustomersPage = () => {
         onClose={closeDialog}
         onSubmit={handleSubmit}
         onDelete={requestDelete}
+        pricingFlag={CUSTOMER_PRICING_FLAG}
       />
 
       <ConfirmDialog

@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_PRICING, type PricingForm } from './consts';
 import {
-  currencyPair, currencyPairSides, derivePricing, exRateUnit, fetchFxRate, isSameCurrencyPair,
+  bulkTargetRows, byLabel, byRouteNumber, currencyPair, currencyPairSides, derivePricing,
+  exRateUnit, fetchFxRate, historyValue, isSameCurrencyPair, splitHistoryChanges,
 } from './helpers';
+import type { Pricing, Route } from '../../../api';
 
 const getFxRates = vi.hoisted(() => vi.fn());
 
@@ -86,5 +88,55 @@ describe('derivePricing currency conversion', () => {
     expect(derived.price_unit_usd).toBe('');
     expect(derived.price_case_usd).toBe('');
     expect(derived.price_fcl_usd).toBe('36500.00');
+  });
+});
+
+describe('dropdown ordering', () => {
+  it('sorts routes by their numeric id', () => {
+    const routes = ['10', '9', '002', '1'].map((id) => ({ id }) as Route);
+    expect([...routes].sort(byRouteNumber).map((route) => route.id)).toEqual(['1', '002', '9', '10']);
+  });
+
+  it('sorts items alphabetically, ignoring case', () => {
+    const items = [{ label: 'banana' }, { label: 'Apple' }, { label: 'cherry' }];
+    expect([...items].sort(byLabel).map((item) => item.label)).toEqual(['Apple', 'banana', 'cherry']);
+  });
+});
+
+describe('bulkTargetRows', () => {
+  const rows = [
+    { id: '1', us_tariff_applies: true },
+    { id: '2', us_tariff_applies: false },
+  ] as Pricing[];
+
+  it('limits a US tariff bulk update to customers with US tariff', () => {
+    expect(bulkTargetRows('us_tariff_pct', rows).map((row) => row.id)).toEqual(['1']);
+  });
+
+  it('keeps every row for other bulk fields', () => {
+    expect(bulkTargetRows('ex_rate', rows)).toHaveLength(2);
+  });
+});
+
+describe('pricing history', () => {
+  it('formats values by field type', () => {
+    expect(historyValue('ex_rate', '3.6500')).toBe('3.6500');
+    expect(historyValue('supplier_price_unit', '1234.5')).toBe('1,234.50');
+    expect(historyValue('status', 'Draft')).toBe('Draft');
+    expect(historyValue('brand', null)).toBe('—');
+  });
+
+  it('separates edited fields from recalculated ones', () => {
+    const { edited, recalculated } = splitHistoryChanges({
+      id: 1,
+      changed_by: 'dana',
+      changed_at: '2026-11-14T10:00:00Z',
+      changes: {
+        ex_rate: { from: '3.6', to: '3.7' },
+        total: { from: '100', to: '98' },
+      },
+    });
+    expect(edited.map((change) => change.label)).toEqual(['Ex Rate']);
+    expect(recalculated.map((change) => change.label)).toEqual(['Total']);
   });
 });

@@ -15,6 +15,7 @@ export { FormSection } from './formSection/FormSection';
 export { LoadingPage } from './loadingPage/LoadingPage';
 export { PageHeader } from './pageHeader/PageHeader';
 export { PartyFormDialog } from './partyFormDialog/PartyFormDialog';
+export { CUSTOMER_PRICING_FLAG, SUPPLIER_PRICING_FLAG } from './partyFormDialog/consts';
 export { PasswordVisibilityToggle } from './passwordVisibilityToggle/PasswordVisibilityToggle';
 export { SearchBar } from './searchBar/SearchBar';
 export { SectionNav } from './sectionNav/SectionNav';

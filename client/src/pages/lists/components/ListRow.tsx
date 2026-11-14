@@ -11,6 +11,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import type { DraggableProvided, DraggableStateSnapshot } from '@hello-pangea/dnd';
 import type { LookupOption } from '../../../api';
+import { useUnsavedWork } from '../../../hooks/useUnsavedWork';
 import { LIST_INPUT_SX, LIST_ROW_DIVIDER } from '../utils/consts';
 
 interface ListRowProps {
@@ -52,6 +53,7 @@ export const ListRow = ({
     if (trimmed && trimmed !== option.value) onRename(trimmed);
     setEditing(false);
   };
+  useUnsavedWork(editing && draft.trim() !== option.value, async () => save());
 
   const cancel = () => {
     setDraft(option.value);

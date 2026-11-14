@@ -11,6 +11,8 @@ const PROFILE_FIELDS = [
   'address', 'city', 'zip_code', 'country',
 ] as const;
 
+const flag = (v: unknown) => v === true;
+
 // GET /api/customers
 router.get('/', async (_req: Request, res: Response) => {
   try {
@@ -44,10 +46,10 @@ router.post('/', async (req: Request, res: Response) => {
   try {
     const result = await pool.query(
       `INSERT INTO customers (id, name, short_name, phone, incoterms, currency, payment_terms,
-                             address, city, zip_code, country)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                             address, city, zip_code, country, us_tariff_applies)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING *`,
-      [id, name, ...PROFILE_FIELDS.map((f) => n(b[f]))]
+      [id, name, ...PROFILE_FIELDS.map((f) => n(b[f])), flag(b.us_tariff_applies)]
     );
     res.status(201).json(result.rows[0]);
   } catch (err: any) {
@@ -77,10 +79,11 @@ router.put('/:id', async (req: Request, res: Response) => {
         address       = $7,
         city          = $8,
         zip_code      = $9,
-        country       = $10
-       WHERE id = $11
+        country       = $10,
+        us_tariff_applies = $11
+       WHERE id = $12
        RETURNING *`,
-      [name, ...PROFILE_FIELDS.map((f) => n(b[f])), req.params.id]
+      [name, ...PROFILE_FIELDS.map((f) => n(b[f])), flag(b.us_tariff_applies), req.params.id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Customer not found' });

@@ -1,8 +1,12 @@
+import { formatNumber } from '../../../utils/format';
 import {
   CURRENCY_SYMBOLS, DEFAULT_SUPPLIER_CURRENCY, EMPTY_PRICING, ILS_SYMBOL, PRICING_KEYS,
-  ROUTE_CURRENCY_SUFFIX, TEXT_KEYS, type PricingForm,
+  HISTORY_FIELD_LABELS, HISTORY_INPUT_KEYS, ROUTE_CURRENCY_SUFFIX, TEXT_KEYS,
+  type BulkField, type PricingForm,
 } from './consts';
-import { getFxRates, type Pricing, type Route } from '../../../api';
+import {
+  getFxRates, type Pricing, type PricingFieldChange, type PricingHistoryEntry, type Route,
+} from '../../../api';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const LB_PER_KG = 2.20462;
@@ -198,3 +202,46 @@ export const derivePricing = (f: PricingForm): Partial<PricingForm> => {
 
 export const pricingLabel = (pricing: Pricing): string =>
   pricing.kfg_sku || pricing.description || pricing.id;
+
+export const byLabel = (a: { label: string }, b: { label: string }): number =>
+  a.label.localeCompare(b.label, undefined, { sensitivity: 'base', numeric: true });
+
+export const byRouteNumber = (a: Route, b: Route): number =>
+  (parseInt(a.id, 10) || 0) - (parseInt(b.id, 10) || 0) || a.id.localeCompare(b.id);
+
+export const routeLabel = (route: Route): string => {
+  const leg = route.origin && route.destination
+    ? `${route.origin} → ${route.destination}`
+    : route.origin_port ?? '';
+  return [`#${route.id}`, route.reference, leg].filter(Boolean).join(' · ');
+};
+
+export const bulkTargetRows = (field: BulkField | null, rows: Pricing[]): Pricing[] =>
+  field === 'us_tariff_pct' ? rows.filter((row) => row.us_tariff_applies) : rows;
+
+export interface HistoryFieldChange extends PricingFieldChange {
+  key: string;
+  label: string;
+}
+
+export const historyFieldLabel = (key: string): string =>
+  HISTORY_FIELD_LABELS[key]
+  ?? key.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+
+export const historyValue = (key: string, value: string | number | null): string => {
+  if (value == null || value === '') return '—';
+  if (TEXT_KEYS.includes(key) || INTEGER_KEYS.includes(key)) return String(value);
+  return formatNumber(RATE_KEYS.includes(key) ? to4(value) : to2(value));
+};
+
+export const splitHistoryChanges = (
+  entry: PricingHistoryEntry,
+): { edited: HistoryFieldChange[]; recalculated: HistoryFieldChange[] } => {
+  const all = Object.entries(entry.changes).map(([key, change]) => ({
+    key, label: historyFieldLabel(key), ...change,
+  }));
+  return {
+    edited: all.filter((change) => HISTORY_INPUT_KEYS.includes(change.key)),
+    recalculated: all.filter((change) => !HISTORY_INPUT_KEYS.includes(change.key)),
+  };
+};

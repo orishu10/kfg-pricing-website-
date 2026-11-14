@@ -85,7 +85,10 @@ interface DataTableProps<T> {
   onImport?: (rows: Record<string, string>[]) => void;
   disableFilters?: boolean;
   headerCenter?: React.ReactNode;
+  toolbarEnd?: React.ReactNode;
+  toolbarLayout?: "split" | "start";
   fitWidth?: boolean;
+  singleLineRows?: boolean;
 }
 
 const HEADER_BG = "#7c7f83";
@@ -145,7 +148,10 @@ export function DataTable<T>({
   onImport,
   disableFilters,
   headerCenter,
+  toolbarEnd,
+  toolbarLayout = "split",
   fitWidth,
+  singleLineRows,
 }: DataTableProps<T>) {
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(
     null,
@@ -177,7 +183,8 @@ export function DataTable<T>({
     onSearchChange ||
     exportFileName ||
     onImport ||
-    headerCenter
+    headerCenter ||
+    toolbarEnd
   );
   const showSearch = onSearchChange !== undefined;
 
@@ -327,6 +334,97 @@ export function DataTable<T>({
     }
   };
 
+  const titleText = (
+    <Typography
+      sx={{
+        fontWeight: 700,
+        fontSize: "1.05rem",
+        color: "text.primary",
+        textTransform: "uppercase",
+        letterSpacing: "0.5px",
+      }}
+    >
+      {title}
+    </Typography>
+  );
+
+  const exportButton = exportFileName ? (
+    <Tooltip title="Download as Excel">
+      <IconButton
+        size="small"
+        onClick={() => handleExport()}
+        aria-label="Download as Excel"
+        sx={{ color: "text.secondary" }}
+      >
+        <FileDownloadIcon fontSize="small" />
+      </IconButton>
+    </Tooltip>
+  ) : null;
+
+  const importButton = onImport ? (
+    <>
+      <Tooltip title="Upload from Excel">
+        <IconButton
+          size="small"
+          onClick={() => fileInputRef.current?.click()}
+          aria-label="Upload from Excel"
+          sx={{ color: "text.secondary" }}
+        >
+          <FileUploadIcon fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) handleImportFile(file);
+          e.target.value = "";
+        }}
+      />
+    </>
+  ) : null;
+
+  const searchControl = showSearch ? (
+    <Box sx={{ width: { xs: 150, sm: 220 } }}>
+      <SearchBar
+        value={search ?? ""}
+        onChange={onSearchChange!}
+        placeholder={searchPlaceholder}
+        size="small"
+      />
+    </Box>
+  ) : null;
+
+  const clearFiltersButton = activeFilters.length > 0 ? (
+    <Tooltip title="Clear all filters">
+      <IconButton
+        size="small"
+        onClick={clearFilters}
+        aria-label="Clear all filters"
+        sx={{ color: "primary.main" }}
+      >
+        <Badge badgeContent={activeFilters.length} color="primary">
+          <FilterAltIcon fontSize="small" />
+        </Badge>
+      </IconButton>
+    </Tooltip>
+  ) : null;
+
+  const addButton = onAdd ? (
+    <Tooltip title={title ? `Add ${title.replace(/s$/, "")}` : "Add"}>
+      <IconButton onClick={onAdd} aria-label="Add" sx={{ color: "text.secondary" }}>
+        <AddCircleIcon />
+      </IconButton>
+    </Tooltip>
+  ) : null;
+
+  const singleLineCellSx = singleLineRows
+    ? ({ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const)
+    : ({ whiteSpace: fitWidth ? "normal" : undefined, overflowWrap: fitWidth ? "break-word" : undefined } as const);
+
   return (
     <Paper
       elevation={0}
@@ -414,102 +512,44 @@ export function DataTable<T>({
                 )}
               </Box>
             </>
+          ) : toolbarLayout === "start" ? (
+            <>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                {searchControl}
+                {clearFiltersButton}
+                {addButton}
+                {exportButton}
+                {importButton}
+              </Box>
+              {headerCenter && (
+                <Box sx={{ flex: 1, display: "flex", justifyContent: "center" }}>
+                  {headerCenter}
+                </Box>
+              )}
+              {toolbarEnd && (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  {toolbarEnd}
+                </Box>
+              )}
+            </>
           ) : (
             <>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-            <Typography
-              sx={{
-                fontWeight: 700,
-                fontSize: "1.05rem",
-                color: "text.primary",
-                textTransform: "uppercase",
-                letterSpacing: "0.5px",
-              }}
-            >
-              {title}
-            </Typography>
-            {exportFileName && (
-              <Tooltip title="Download as Excel">
-                <IconButton
-                  size="small"
-                  onClick={() => handleExport()}
-                  aria-label="Download as Excel"
-                  sx={{ color: "text.secondary" }}
-                >
-                  <FileDownloadIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            )}
-            {onImport && (
-              <>
-                <Tooltip title="Upload from Excel">
-                  <IconButton
-                    size="small"
-                    onClick={() => fileInputRef.current?.click()}
-                    aria-label="Upload from Excel"
-                    sx={{ color: "text.secondary" }}
-                  >
-                    <FileUploadIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx"
-                  hidden
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleImportFile(file);
-                    e.target.value = "";
-                  }}
-                />
-              </>
-            )}
-          </Box>
-
-          {headerCenter && (
-            <Box sx={{ flex: 1, display: "flex", justifyContent: "center" }}>
-              {headerCenter}
-            </Box>
-          )}
-
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            {showSearch && (
-              <Box sx={{ width: { xs: 150, sm: 220 } }}>
-                <SearchBar
-                  value={search ?? ""}
-                  onChange={onSearchChange!}
-                  placeholder={searchPlaceholder}
-                  size="small"
-                />
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                {titleText}
+                {exportButton}
+                {importButton}
               </Box>
-            )}
-            {activeFilters.length > 0 && (
-              <Tooltip title="Clear all filters">
-                <IconButton
-                  size="small"
-                  onClick={clearFilters}
-                  aria-label="Clear all filters"
-                  sx={{ color: "primary.main" }}
-                >
-                  <Badge badgeContent={activeFilters.length} color="primary">
-                    <FilterAltIcon fontSize="small" />
-                  </Badge>
-                </IconButton>
-              </Tooltip>
-            )}
-            {onAdd && (
-              <Tooltip title={title ? `Add ${title.replace(/s$/, "")}` : "Add"}>
-                <IconButton
-                  onClick={onAdd}
-                  aria-label="Add"
-                  sx={{ color: "text.secondary" }}
-                >
-                  <AddCircleIcon />
-                </IconButton>
-              </Tooltip>
-            )}
-          </Box>
+              {headerCenter && (
+                <Box sx={{ flex: 1, display: "flex", justifyContent: "center" }}>
+                  {headerCenter}
+                </Box>
+              )}
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                {searchControl}
+                {clearFiltersButton}
+                {addButton}
+                {toolbarEnd}
+              </Box>
             </>
           )}
         </Box>
@@ -663,8 +703,12 @@ export function DataTable<T>({
                     }
                     sx={{
                       ...headCellSx,
-                      whiteSpace: fitWidth ? "normal" : headCellSx.whiteSpace,
-                      overflowWrap: fitWidth ? "break-word" : undefined,
+                      ...(singleLineRows
+                        ? { overflow: "hidden", textOverflow: "ellipsis" }
+                        : {
+                            whiteSpace: fitWidth ? "normal" : headCellSx.whiteSpace,
+                            overflowWrap: fitWidth ? "break-word" : undefined,
+                          }),
                       px: fitWidth ? 1 : undefined,
                       minWidth: col.minWidth,
                       borderRight: showDivider ? HEAD_DIVIDER : "none",
@@ -743,14 +787,14 @@ export function DataTable<T>({
                     <TableCell
                       key={col.key}
                       align={col.align ?? "left"}
+                      title={singleLineRows ? displayText(col, row) || undefined : undefined}
                       sx={{
                         fontSize: "0.85rem",
                         color: "text.primary",
                         borderBottom: "1px solid #ececec",
                         borderRight: showDivider ? COL_DIVIDER : "none",
                         fontFamily: col.mono ? "monospace" : undefined,
-                        whiteSpace: fitWidth ? "normal" : undefined,
-                        overflowWrap: fitWidth ? "break-word" : undefined,
+                        ...singleLineCellSx,
                         px: fitWidth ? 1 : undefined,
                         minWidth: col.minWidth,
                         py: 1.15,

@@ -293,7 +293,7 @@ export const AppLayout = () => {
           flexDirection: 'column',
           minHeight: 0,
           p: { xs: 2, sm: 3 },
-          maxWidth: 1200,
+          maxWidth: 1440,
           width: '100%',
           mx: 'auto',
         }}

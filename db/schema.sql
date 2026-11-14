@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS customers (
     incoterms  VARCHAR(50),
     currency   VARCHAR(10),                -- USD / EUR / ILS (drives pricing)
     payment_terms VARCHAR(100),
+    us_tariff_applies BOOLEAN NOT NULL DEFAULT FALSE,
     address    VARCHAR(255),
     city       VARCHAR(255),
     zip_code   VARCHAR(50),
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS suppliers (
     incoterms  VARCHAR(50),
     currency   VARCHAR(10),                -- USD / EUR / ILS (supplier price currency)
     payment_terms VARCHAR(100),
+    requires_supervision BOOLEAN NOT NULL DEFAULT FALSE,
     address    VARCHAR(255),
     city       VARCHAR(255),
     zip_code   VARCHAR(50),
@@ -140,6 +142,7 @@ CREATE TABLE IF NOT EXISTS pricing (
     customer_id          VARCHAR(50)  NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
     item_id              VARCHAR(50)  NOT NULL REFERENCES items(id) ON DELETE CASCADE,
     kfg_sku              VARCHAR(100),
+    brand                VARCHAR(255),
     status               VARCHAR(30)  DEFAULT 'Active',
 
     -- Snapshot from the item (read-only)
@@ -160,6 +163,7 @@ CREATE TABLE IF NOT EXISTS pricing (
     route                VARCHAR(100),
     container_type       VARCHAR(20),
     incoterms_supplier   VARCHAR(50),
+    incoterms_customer   VARCHAR(50),
 
     -- Incoterm prices
     fob                  NUMERIC(14, 4),
@@ -222,6 +226,16 @@ CREATE TRIGGER update_pricing_updated_at
 -- customer-side cascade deletes); the item index covers item-side lookups.
 CREATE INDEX IF NOT EXISTS idx_pricing_customer_item ON pricing(customer_id, item_id);
 CREATE INDEX IF NOT EXISTS idx_pricing_item          ON pricing(item_id);
+
+CREATE TABLE IF NOT EXISTS pricing_history (
+    id          SERIAL       PRIMARY KEY,
+    pricing_id  VARCHAR(50)  NOT NULL REFERENCES pricing(id) ON DELETE CASCADE,
+    changed_by  VARCHAR(100),
+    changed_at  TIMESTAMP    NOT NULL DEFAULT NOW(),
+    changes     JSONB        NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_pricing_history_pricing ON pricing_history(pricing_id, changed_at DESC);
 
 CREATE SEQUENCE IF NOT EXISTS routes_id_seq;
 

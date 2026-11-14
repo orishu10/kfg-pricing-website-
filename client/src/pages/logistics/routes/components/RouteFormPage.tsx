@@ -9,12 +9,12 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useAuth } from '../../../../context/auth';
 import {
-  ConfirmDialog, ErrorAlert, LoadingPage, SegmentedControl, useDiscardGuard, useToast,
+  ErrorAlert, LoadingPage, SegmentedControl, useToast,
 } from '../../../../components';
 import { FileField, FormField, FormSelect, FormPanel, gridSx } from '../../components/form';
 import { useLookups } from '../../../../hooks/useLookups';
 import { changedFieldCount } from '../../../../utils/forms';
-import { useUnsavedWork } from '../../../../hooks/useUnsavedWork';
+import { SKIP_UNSAVED_PROMPT, useUnsavedWork } from '../../../../hooks/useUnsavedWork';
 import { formatFileSize, formatNumber } from '../../../../utils/format';
 import { saveBlob } from '../../../../utils/download';
 import { formatDate } from '../../../../utils/time';
@@ -85,8 +85,6 @@ export const RouteFormPage = () => {
   const initialForm = r ? routeToForm(r) : EMPTY_ROUTE;
   const changedCount = changedFieldCount(form, initialForm);
   const dirty = changedCount > 0 || fileChange !== null;
-  useUnsavedWork(dirty);
-  const { guardOpen, guard, discard, keepEditing } = useDiscardGuard(dirty);
   const leave = () => navigate('/logistics/routes');
 
   const update = (patch: Partial<RouteForm>) =>
@@ -114,14 +112,14 @@ export const RouteFormPage = () => {
     setFileChange(null);
   };
 
-  const done = async (saved: Route) => {
+  const persistAfterSave = async (saved: Route) => {
     try {
       await applyFileChange(saved.id);
     } catch (err) {
       queryClient.invalidateQueries({ queryKey: ['routes'] });
       queryClient.invalidateQueries({ queryKey: ['route', saved.id] });
       onError('The route was saved, but its file could not be updated')(err);
-      return;
+      throw err;
     }
     queryClient.invalidateQueries({ queryKey: ['routes'] });
     queryClient.invalidateQueries({ queryKey: ['route', saved.id] });
@@ -130,27 +128,29 @@ export const RouteFormPage = () => {
       title: `Route ${form.reference || routeId || ''} saved`.replace(/\s+/g, ' ').trim(),
       description: form.validity ? `Valid until ${formatDate(form.validity)}` : undefined,
     });
-    navigate('/logistics/routes');
   };
 
   const createMutation = useMutation({
     mutationFn: (data: RouteInput) => createRoute(data),
-    onSuccess: done,
     onError: onError('Failed to create route'),
   });
   const updateMutation = useMutation({
     mutationFn: (data: RouteInput) => updateRoute(routeId!, data),
-    onSuccess: done,
     onError: onError('Failed to update route'),
   });
   const saving = createMutation.isPending || updateMutation.isPending;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async () => {
     setError('');
     const payload: RouteInput = { ...form, created_by: username ?? '', updated_by: username ?? '' };
-    if (isEdit) updateMutation.mutate(payload);
-    else createMutation.mutate(payload);
+    const saved = await (isEdit ? updateMutation : createMutation).mutateAsync(payload);
+    await persistAfterSave(saved);
+  };
+  useUnsavedWork(dirty, save);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    save().then(() => navigate('/logistics/routes', { state: SKIP_UNSAVED_PROMPT }), () => undefined);
   };
 
   if (sourceId && sourceQuery.isLoading) return <LoadingPage />;
@@ -240,7 +240,7 @@ export const RouteFormPage = () => {
     <Box component="form" onSubmit={handleSubmit}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3, gap: 2, flexWrap: 'wrap' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Button startIcon={<ArrowBackIcon />} onClick={() => guard(leave)} sx={{ textTransform: 'none' }}>
+          <Button startIcon={<ArrowBackIcon />} onClick={leave} sx={{ textTransform: 'none' }}>
             Routes
           </Button>
           <Typography variant="h5" fontWeight={800} color="text.primary">
@@ -388,24 +388,13 @@ export const RouteFormPage = () => {
           )}
 
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
-            <Button variant="outlined" onClick={() => guard(leave)} disabled={saving}>Cancel</Button>
+            <Button variant="outlined" onClick={leave} disabled={saving}>Cancel</Button>
             <Button type="submit" variant="contained" size="large" disabled={saving}>
               {saving ? 'Saving…' : 'Save'}
             </Button>
           </Box>
         </Box>
       </Box>
-
-      <ConfirmDialog
-        open={guardOpen}
-        severity="warning"
-        title="Discard changes?"
-        message={changedCount === 1 ? '1 field was changed and not saved.' : `${changedCount} fields were changed and not saved.`}
-        confirmLabel="Discard"
-        cancelLabel="Keep editing"
-        onConfirm={discard}
-        onCancel={keepEditing}
-      />
     </Box>
   );
 };

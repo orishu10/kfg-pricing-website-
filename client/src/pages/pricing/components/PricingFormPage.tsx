@@ -9,24 +9,32 @@ import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import InputAdornment from '@mui/material/InputAdornment';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import HistoryIcon from '@mui/icons-material/History';
 import { useAuth } from '../../../context/auth';
 import { ErrorAlert, LoadingPage } from '../../../components';
 import { useLookups } from '../../../hooks/useLookups';
-import { useUnsavedWork } from '../../../hooks/useUnsavedWork';
+import { SKIP_UNSAVED_PROMPT, useUnsavedWork } from '../../../hooks/useUnsavedWork';
 import { changedFieldCount } from '../../../utils/forms';
 import { formatNumber } from '../../../utils/format';
 import {
   EMPTY_PRICING, NUMERIC_KEYS, type PricingForm,
-  PRICING_STATUS, WEIGHT_UNIT_OPTIONS,
+  PRICING_STATUS, SUPERVISION_RESET, TARIFF_RESET, WEIGHT_UNIT_OPTIONS, type BulkField,
 } from '../utils/consts';
 import {
   derivePricing, pricingToForm, fetchFxRate, routeIncotermPrices,
   symbol, currencyPair, isSameCurrencyPair, exRateUnit, fmtDateTime, to2, to4,
+  byLabel, byRouteNumber, routeLabel,
 } from '../utils/helpers';
 import {
-  getPricing, getItems, getCustomers, getRoutes, createPricing, updatePricing,
-  type PricingInput, type Route,
+  getPricing, getItems, getCustomers, getSuppliers, getRoutes, createPricing, updatePricing,
+  type PricingInput,
 } from '../../../api';
+import { PricingHistoryDrawer } from './PricingHistoryDrawer';
+import { PricingFormActions } from './PricingFormActions';
+import { PricingBulkUpdateDialog } from './PricingBulkUpdateDialog';
+import { PricingArchiveDialog } from './PricingArchiveDialog';
+import { usePricingArchive } from '../hooks/usePricingArchive';
+import { savePricingsAsPdf } from '../utils/pricingSheet';
 
 type Opt = string | { label: string; value: string };
 
@@ -144,9 +152,13 @@ export const PricingFormPage = () => {
   const { options, groups } = useLookups();
   const [error, setError] = useState('');
   const [form, setForm] = useState<PricingForm>(EMPTY_PRICING);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [bulkField, setBulkField] = useState<BulkField | null>(null);
+  const { archiveTargets, requestArchive, confirmArchive, cancelArchive, archiving } = usePricingArchive();
 
   const { data: items = [] } = useQuery({ queryKey: ['items'], queryFn: () => getItems() });
   const { data: customers = [] } = useQuery({ queryKey: ['customers'], queryFn: getCustomers });
+  const { data: suppliers = [] } = useQuery({ queryKey: ['suppliers'], queryFn: getSuppliers });
   const { data: routes = [] } = useQuery({ queryKey: ['routes'], queryFn: getRoutes });
   const sourceQuery = useQuery({
     queryKey: ['pricing', sourceId],
@@ -165,9 +177,7 @@ export const PricingFormPage = () => {
   }
 
   const initialForm = p ? pricingToForm(p) : EMPTY_PRICING;
-  useUnsavedWork(
-    changedFieldCount({ ...form, ex_current: '' }, { ...initialForm, ex_current: '' }) > 0,
-  );
+  const dirty = changedFieldCount({ ...form, ex_current: '' }, { ...initialForm, ex_current: '' }) > 0;
 
   const set = (k: keyof PricingForm) => (v: string) =>
     setForm((prev) => {
@@ -178,9 +188,12 @@ export const PricingFormPage = () => {
   const onItem = (id: string) =>
     setForm((prev) => {
       const it = items.find((i) => i.id === id);
+      const supplier = suppliers.find((option) => option.id === it?.supplier_id);
       const next: PricingForm = {
         ...prev,
+        ...(supplier?.requires_supervision ? {} : SUPERVISION_RESET),
         item_id: id,
+        incoterms_supplier: supplier?.incoterms ?? '',
         unit_weight: it ? to2(it.unit_weight) : '',
         units_in_case: it && it.units_in_case != null ? String(it.units_in_case) : '',
         cases_per_pallet: it && it.cases_per_pallet != null ? String(it.cases_per_pallet) : '',
@@ -201,7 +214,9 @@ export const PricingFormPage = () => {
       const item = items.find((option) => option.id === prev.item_id);
       const next: PricingForm = {
         ...prev,
+        ...(customer?.us_tariff_applies ? {} : TARIFF_RESET),
         customer_id: id,
+        incoterms_customer: customer?.incoterms ?? '',
         currency,
         currency_pair: currencyPair(item?.supplier_currency, currency),
         ...(selectedRoute ? routeIncotermPrices(selectedRoute, currency) : {}),
@@ -239,19 +254,17 @@ export const PricingFormPage = () => {
     const msg = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
     setError(msg || fallback);
   };
-  const done = () => {
-    queryClient.invalidateQueries({ queryKey: ['pricing'] });
-    navigate('/pricing');
-  };
+  const refreshPricing = () => queryClient.invalidateQueries({ queryKey: ['pricing'] });
+  const backToList = () => navigate('/pricing', { state: SKIP_UNSAVED_PROMPT });
 
   const createMutation = useMutation({
     mutationFn: (data: PricingInput) => createPricing(data),
-    onSuccess: done,
+    onSuccess: refreshPricing,
     onError: onError('Failed to create pricing'),
   });
   const updateMutation = useMutation({
     mutationFn: (data: PricingInput) => updatePricing(pricingId!, data),
-    onSuccess: done,
+    onSuccess: refreshPricing,
     onError: onError('Failed to update pricing'),
   });
 
@@ -259,37 +272,41 @@ export const PricingFormPage = () => {
   const canSave =
     !!form.item_id && !!form.customer_id && (sameCurrency || form.ex_rate.trim() !== '');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async () => {
     if (!canSave) {
       setError('Item, Customer and Ex Rate are required.');
-      return;
+      throw new Error('Pricing is incomplete');
     }
     setError('');
     const payload: PricingInput = { ...form, created_by: username ?? '', updated_by: username ?? '' };
     NUMERIC_KEYS.forEach((k) => {
       if ((payload[k] ?? '').toString().trim() === '') payload[k] = '0';
     });
-    if (isEdit) updateMutation.mutate(payload);
-    else createMutation.mutate(payload);
+    await (isEdit ? updateMutation : createMutation).mutateAsync(payload);
+  };
+  useUnsavedWork(dirty, save);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    save().then(backToList, () => undefined);
   };
 
   if (sourceId && sourceQuery.isLoading) return <LoadingPage />;
 
-  const itemOptions = items.map((i) => ({ label: i.size ? `${i.name}  ${i.size}` : i.name, value: i.id }));
+  const itemOptions = items
+    .map((i) => ({ label: i.size ? `${i.name}  ${i.size}` : i.name, value: i.id }))
+    .sort(byLabel);
   const customerOptions = customers.map((c) => ({ label: c.name, value: c.id }));
-
-  const routeLabel = (r: Route) => {
-    const leg = r.origin && r.destination ? `${r.origin} → ${r.destination}` : r.origin_port ?? '';
-    return [r.reference || r.id, leg].filter(Boolean).join(' · ');
-  };
-  const routeOptions: Opt[] = routes.map((r) => ({ label: routeLabel(r), value: r.id }));
+  const routeOptions: Opt[] = [...routes].sort(byRouteNumber).map((r) => ({ label: routeLabel(r), value: r.id }));
   if (form.route && !routes.some((r) => r.id === form.route)) {
     routeOptions.unshift({ label: form.route, value: form.route });
   }
 
   const sym = symbol(form.currency);
-  const supplierSym = symbol(items.find((i) => i.id === form.item_id)?.supplier_currency);
+  const selectedItem = items.find((i) => i.id === form.item_id);
+  const supplierSym = symbol(selectedItem?.supplier_currency);
+  const tariffLocked = !customers.find((c) => c.id === form.customer_id)?.us_tariff_applies;
+  const supervisionLocked = !suppliers.find((s) => s.id === selectedItem?.supplier_id)?.requires_supervision;
   const weightUnit = form.weight_unit || 'KG';
 
   return (
@@ -303,7 +320,22 @@ export const PricingFormPage = () => {
             {isEdit ? `Pricing ${pricingId}` : 'New Pricing'}
           </Typography>
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+          {isEdit && p && (
+            <PricingFormActions
+              pricing={p}
+              hasUnsavedChanges={dirty}
+              onDuplicate={() => navigate(`/pricing/new?from=${p.id}`)}
+              onSaveAsPdf={() => savePricingsAsPdf([p])}
+              onUpdate={setBulkField}
+              onArchive={() => requestArchive([p], backToList)}
+            />
+          )}
+          {isEdit && (
+            <Button variant="outlined" startIcon={<HistoryIcon />} onClick={() => setHistoryOpen(true)} sx={{ alignSelf: 'flex-end' }}>
+              History
+            </Button>
+          )}
           <Box sx={{ width: 160 }}>
             <Sel label="STATUS" value={form.status} onChange={set('status')} options={PRICING_STATUS} />
           </Box>
@@ -322,12 +354,15 @@ export const PricingFormPage = () => {
         >
           <Panel label="DESCRIPTION" fill>
             <Box sx={gridSx(3)}>
+              <Sel label="Brand" value={form.brand} onChange={set('brand')} options={options('brand', form.brand)} />
               <Sel label="Item" required value={form.item_id} onChange={onItem} options={itemOptions} />
-              <Fld label="Currency" value={form.currency} readOnly />
               <Fld label="Pack Size" value={form.pack_size} readOnly />
               <Fld label="Supplier" value={form.supplier_name} readOnly />
-              <Sel label="Customer" required value={form.customer_id} onChange={onCustomer} options={customerOptions} />
+              <Fld label="Incoterms - Supplier" value={form.incoterms_supplier} readOnly />
               <Fld label="KFG SKU #" value={form.kfg_sku} onChange={set('kfg_sku')} />
+              <Sel label="Customer" required value={form.customer_id} onChange={onCustomer} options={customerOptions} />
+              <Fld label="Incoterms - Customer" value={form.incoterms_customer} readOnly />
+              <Fld label="Currency" value={form.currency} readOnly />
             </Box>
           </Panel>
           <Panel fill>
@@ -373,20 +408,15 @@ export const PricingFormPage = () => {
           </Panel>
         </Box>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 340px' }, gap: 2, alignItems: 'stretch' }}>
-          <Panel label="SUPPLIER" color={C.green} fill>
-            <Box sx={gridSx(5)}>
-              <Fld label="Price - Unit" value={form.supplier_price_unit} onChange={set('supplier_price_unit')} unit={supplierSym} />
-              <Fld label="Price - Unit" value={form.price_unit_usd} readOnly disabled={sameCurrency} unit={sym} />
-              <Fld label="Price - Case" value={form.supplier_price_case} readOnly unit={supplierSym} />
-              <Fld label="Price - Case" value={form.price_case_usd} readOnly disabled={sameCurrency} unit={sym} />
-              <Fld label="Price - FCL" value={form.price_fcl_usd} readOnly unit={sym} />
-            </Box>
-          </Panel>
-          <Panel color={C.green} fill>
-            <Sel label="Incoterms - Supplier" value={form.incoterms_supplier} onChange={set('incoterms_supplier')} options={options('incoterms', form.incoterms_supplier)} />
-          </Panel>
-        </Box>
+        <Panel label="SUPPLIER" color={C.green}>
+          <Box sx={gridSx(5)}>
+            <Fld label="Price - Unit" value={form.supplier_price_unit} onChange={set('supplier_price_unit')} unit={supplierSym} />
+            <Fld label="Price - Unit" value={form.price_unit_usd} readOnly disabled={sameCurrency} unit={sym} />
+            <Fld label="Price - Case" value={form.supplier_price_case} readOnly unit={supplierSym} />
+            <Fld label="Price - Case" value={form.price_case_usd} readOnly disabled={sameCurrency} unit={sym} />
+            <Fld label="Price - FCL" value={form.price_fcl_usd} readOnly unit={sym} />
+          </Box>
+        </Panel>
 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 340px' }, gap: 2, alignItems: 'stretch' }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 2.5 }}>
@@ -414,7 +444,7 @@ export const PricingFormPage = () => {
               </Panel>
               <Panel label="US TARIFF" color={C.tariff}>
                 <Box sx={gridSx(2)}>
-                  <Fld value={form.us_tariff_pct} onChange={set('us_tariff_pct')} unit="%" />
+                  <Fld value={form.us_tariff_pct} onChange={set('us_tariff_pct')} readOnly={tariffLocked} unit="%" />
                   <Fld value={form.us_tariff} readOnly unit={sym} />
                 </Box>
               </Panel>
@@ -422,9 +452,9 @@ export const PricingFormPage = () => {
 
             <Panel label="SUPERVISION">
               <Box sx={gridSx(4)}>
-                <Fld label="Cost / Case" value={form.supervision_cost_rate} onChange={set('supervision_cost_rate')} unit={sym} />
+                <Fld label="Cost / Case" value={form.supervision_cost_rate} onChange={set('supervision_cost_rate')} readOnly={supervisionLocked} unit={sym} />
                 <Fld label="Cost Total" value={form.supervision_cost} readOnly unit={sym} />
-                <Fld label="Fees / Case" value={form.supervision_fees_rate} onChange={set('supervision_fees_rate')} unit={sym} />
+                <Fld label="Fees / Case" value={form.supervision_fees_rate} onChange={set('supervision_fees_rate')} readOnly={supervisionLocked} unit={sym} />
                 <Fld label="Fees Total" value={form.supervision_fees} readOnly unit={sym} />
               </Box>
             </Panel>
@@ -497,6 +527,11 @@ export const PricingFormPage = () => {
         <Button variant="outlined" onClick={() => navigate('/pricing')}>Cancel</Button>
         <Button type="submit" variant="contained" disabled={!canSave} size="large">Save</Button>
       </Box>
+      {isEdit && <PricingHistoryDrawer pricingId={pricingId} open={historyOpen} onClose={() => setHistoryOpen(false)} />}
+      {isEdit && p && (
+        <PricingBulkUpdateDialog field={bulkField} rows={[p]} onClose={() => setBulkField(null)} onDone={() => {}} />
+      )}
+      <PricingArchiveDialog rows={archiveTargets} busy={archiving} onConfirm={confirmArchive} onCancel={cancelArchive} />
     </Box>
   );
 };
