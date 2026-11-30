@@ -8,6 +8,7 @@ import fs from 'fs';
 import { pool } from './db';
 import { runMigrations } from './migrate';
 import { startRouteExpiryNotifier } from './services/routeExpiryNotifier';
+import { startEtaTracker } from './services/etaTracker';
 import customersRouter from './routes/customers';
 import suppliersRouter from './routes/suppliers';
 import itemsRouter from './routes/items';
@@ -133,6 +134,7 @@ const start = async () => {
   }
 
   startRouteExpiryNotifier();
+  startEtaTracker();
 
   app.listen(PORT, () => {
     console.log(`✓ Server running on http://localhost:${PORT}`);

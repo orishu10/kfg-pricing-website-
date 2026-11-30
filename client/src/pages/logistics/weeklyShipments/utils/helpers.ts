@@ -1,10 +1,10 @@
 import {
-  EMPTY_DOCUMENT_ROW, EMPTY_SHIPMENT, SHIPMENT_DATE_KEYS, SHIPMENT_FIELD_KEYS,
+  EMPTY_DOCUMENT_ROW, EMPTY_SHIPMENT, ETA_CHECK_STATUS_LABELS, SHIPMENT_DATE_KEYS, SHIPMENT_FIELD_KEYS,
   SHIPMENT_SECTIONS,
   type ShipmentFieldKey, type ShipmentFieldSpec, type ShipmentForm, type ShipmentRowKey,
   type ShipmentSectionSpec, type ShipmentSelectableKey,
 } from './consts';
-import { formatDate } from '../../../../utils/time';
+import { daysBetween, formatDate, timeAgo } from '../../../../utils/time';
 import { isoWeek } from '../../utils/week';
 import type {
   Schedule, ShipmentDocumentRow, ShipmentFormat, WeeklyShipment, WeeklyShipmentInput,
@@ -147,4 +147,24 @@ export const formatUsageCounts = (shipments: WeeklyShipment[]): Record<string, n
     counts[key] = (counts[key] ?? 0) + 1;
   });
   return counts;
+};
+
+export const etaPlanDiffers = (eta: string | null | undefined, newEtaPlan: string | null | undefined): boolean =>
+  Boolean(newEtaPlan) && (eta ?? '').slice(0, 10) !== (newEtaPlan ?? '').slice(0, 10);
+
+export const etaShiftLabel = (eta: string | null | undefined, newEtaPlan: string | null | undefined): string => {
+  if (!eta || !newEtaPlan) return '';
+  const days = daysBetween(eta, newEtaPlan);
+  if (!days) return '';
+  const unit = Math.abs(days) === 1 ? 'day' : 'days';
+  return days > 0 ? `+${days} ${unit}` : `${days} ${unit}`;
+};
+
+export const etaCheckSummary = (shipment: WeeklyShipment): string => {
+  if (!shipment.eta_check_status) return 'Not checked yet';
+  return [
+    ETA_CHECK_STATUS_LABELS[shipment.eta_check_status],
+    timeAgo(shipment.eta_checked_at),
+    shipment.eta_check_message,
+  ].filter(Boolean).join(' · ');
 };

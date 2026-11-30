@@ -90,6 +90,24 @@ timezone is explicit because Render runs the process in UTC. `route_expiry_notif
 keys sent emails on `(route_id, stage, validity)`: each stage sends once, and
 moving a route's validity forward re-arms all three.
 
+### Container ETA tracking
+`services/etaTracker.ts` runs once a day from `ETA_TRACKING_HOUR` (default 7) in
+`ETA_TRACKING_TIMEZONE`; `eta_tracking_runs` claims the day so restarts don't
+re-run it. It picks open weekly shipments (status not Arrived/Delivered/Closed,
+ETA no older than a week) that have a shipping line and a container, MBL or
+booking number, asks the carrier through `services/containerTracking/`, and
+writes the answer to `new_eta_plan` — `eta` itself is only changed by a person
+("Accept as ETA" in the shipment form). Each change is logged in
+`shipment_eta_changes`, and one summary email (changes plus any rejected API
+key) goes to `ETA_TRACKING_RECIPIENTS`. Carriers are configured purely by env
+(`<MSC|ZIM|MAERSK|HAPAG|CMA|ONE>_API_BASE_URL`, `_TOKEN_URL`, `_CLIENT_ID`,
+`_CLIENT_SECRET`, `_SUBSCRIPTION_KEY`, `_SUBSCRIPTION_HEADER`); the tracker is
+off until one is set. Every carrier is read as DCSA Track & Trace `/events`:
+the ETA is the `ARRI` event at the last port, preferring ACT over EST over PLN.
+The `weekly_shipments` updated_at trigger ignores the tracking columns, so a
+morning check never changes "last saved". `POST /api/weekly-shipments/:id/track-eta`
+runs one check on demand; `GET /:id/eta-changes` returns the log.
+
 ### Route reference files
 Each route can carry one attached document (`route_files`, keyed by `route_id`,
 replaced on re-upload). Bytes live in Postgres as `BYTEA`, not on disk — Render

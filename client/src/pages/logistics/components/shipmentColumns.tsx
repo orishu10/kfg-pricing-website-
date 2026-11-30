@@ -1,9 +1,12 @@
 import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { Column } from '../../../components';
 import { fmtDate } from '../../pricing/utils/helpers';
 import type { WeeklyShipment } from '../../../api';
+import { ETA_PLAN_CHANGED_COLOR } from '../weeklyShipments/utils/consts';
+import { etaCheckSummary, etaPlanDiffers, etaShiftLabel } from '../weeklyShipments/utils/helpers';
 
 type PartyShortName = (value: string | null | undefined) => string;
 
@@ -55,6 +58,28 @@ export const buildShipmentColumns = ({
   },
   { key: 'etd', label: 'ETD', sortable: true, width: 82, value: (r) => r.etd, render: (r) => fmtDate(r.etd) },
   { key: 'eta', label: 'ETA', sortable: true, width: 82, value: (r) => r.eta, render: (r) => fmtDate(r.eta) },
+  {
+    key: 'new_eta_plan',
+    label: 'New ETA Plan',
+    sortable: true,
+    width: 96,
+    value: (r) => r.new_eta_plan,
+    render: (r) => {
+      const changed = etaPlanDiffers(r.eta, r.new_eta_plan);
+      return (
+        <Tooltip title={etaCheckSummary(r)} placement="top">
+          <Box>
+            <Typography sx={{ fontSize: '0.85rem', fontWeight: changed ? 700 : 400, color: changed ? ETA_PLAN_CHANGED_COLOR : 'inherit' }}>
+              {fmtDate(r.new_eta_plan)}
+            </Typography>
+            {changed && (
+              <Typography sx={{ fontSize: '0.7rem', color: ETA_PLAN_CHANGED_COLOR }}>{etaShiftLabel(r.eta, r.new_eta_plan)}</Typography>
+            )}
+          </Box>
+        </Tooltip>
+      );
+    },
+  },
   {
     key: 'booked',
     label: 'Booking',

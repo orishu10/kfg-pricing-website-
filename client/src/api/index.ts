@@ -346,6 +346,11 @@ export interface WeeklyShipment {
   eta: string | null;
   booked: boolean;
 
+  new_eta_plan: string | null;
+  eta_checked_at: string | null;
+  eta_check_status: EtaCheckStatus | null;
+  eta_check_message: string | null;
+
   route: string | null;
   status: string | null;
   format_id: number | null;
@@ -395,6 +400,36 @@ export interface WeeklyShipment {
   updated_at: string | null;
 }
 
+export type EtaCheckStatus = 'ok' | 'not_found' | 'error' | 'unsupported';
+
+export interface EtaTrackingResult {
+  status: EtaCheckStatus;
+  carrier: string;
+  eta: string | null;
+  message: string;
+}
+
+export interface EtaCheckResponse {
+  result: EtaTrackingResult;
+  changed: boolean;
+  shipment: WeeklyShipment;
+}
+
+export interface ShipmentEtaChange {
+  id: number;
+  shipment_id: string;
+  previous_eta: string | null;
+  new_eta: string;
+  source: string;
+  detected_at: string;
+}
+
+export interface EtaTrackingCarrier {
+  code: string;
+  name: string;
+  shippingLines: string[];
+}
+
 export type WeeklyShipmentInput = Record<
   string,
   string | number | boolean | ShipmentDocumentRow[] | string[] | null | undefined
@@ -409,6 +444,12 @@ export const createWeeklyShipment = async (data: WeeklyShipmentInput) =>
 export const updateWeeklyShipment = async (id: string, data: WeeklyShipmentInput) =>
   (await api.put<WeeklyShipment>(`/weekly-shipments/${id}`, data)).data;
 export const deleteWeeklyShipment = async (id: string) => api.delete(`/weekly-shipments/${id}`);
+export const checkShipmentEta = async (id: string) =>
+  (await api.post<EtaCheckResponse>(`/weekly-shipments/${id}/track-eta`)).data;
+export const getShipmentEtaChanges = async (id: string) =>
+  (await api.get<ShipmentEtaChange[]>(`/weekly-shipments/${id}/eta-changes`)).data;
+export const getEtaTrackingCarriers = async () =>
+  (await api.get<EtaTrackingCarrier[]>('/weekly-shipments/eta-tracking/carriers')).data;
 
 export interface ShipmentFormat {
   id: number;

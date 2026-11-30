@@ -8,7 +8,7 @@ import { useShipmentFormOptions } from '../hooks/useShipmentFormOptions';
 import { changedFieldCount } from '../../../../utils/forms';
 import { timeAgo } from '../../../../utils/time';
 import {
-  ALL_FIELDS_FORMAT_NAME, EMPTY_SHIPMENT, SHIPMENT_STATUS_OPTIONS, SHIPMENT_STATUS_STYLES,
+  ALL_FIELDS_FORMAT_NAME, EMPTY_SHIPMENT, ETA_TRACKING_SECTION_KEY, SHIPMENT_STATUS_OPTIONS, SHIPMENT_STATUS_STYLES,
   type ShipmentFieldKey, type ShipmentForm, type ShipmentRowKey,
 } from '../utils/consts';
 import {
@@ -16,6 +16,7 @@ import {
 } from '../utils/helpers';
 import type { ShipmentDocumentRow, ShipmentFormat, WeeklyShipment, WeeklyShipmentInput } from '../../../../api';
 import { ShipmentSection } from './ShipmentSection';
+import { EtaTrackingPanel } from './EtaTrackingPanel';
 
 interface ShipmentFormDialogProps {
   open: boolean;
@@ -136,6 +137,9 @@ export const ShipmentFormDialog = ({
             setSuppliers={setSuppliers}
             setRows={setRows}
           />
+          {isEdit && source && activeSection.key === ETA_TRACKING_SECTION_KEY && (
+            <EtaTrackingPanel key={source.id} source={source} currentEta={form.eta} onAccept={setField('eta')} />
+          )}
         </>
       )}
     </AppDialog>

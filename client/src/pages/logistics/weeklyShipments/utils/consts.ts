@@ -1,4 +1,4 @@
-import type { LookupCategory, ShipmentDocumentRow } from '../../../../api';
+import type { EtaCheckStatus, LookupCategory, ShipmentDocumentRow } from '../../../../api';
 
 export const SHIPMENT_FIELD_KEYS = [
   'route', 'status',
@@ -200,3 +200,21 @@ export const SHIPMENT_STATUS_STYLES: Record<string, { bgcolor: string; color: st
 };
 
 export const SCHEDULE_DRIVEN_KEYS: ShipmentFieldKey[] = ['vessel', 'voyage'];
+
+export const ETA_CHECK_STATUS_LABELS: Record<EtaCheckStatus, string> = {
+  ok: 'Checked',
+  not_found: 'Not found',
+  error: 'Check failed',
+  unsupported: 'Not connected',
+};
+
+export const ETA_CHECK_STATUS_COLORS: Record<EtaCheckStatus, string> = {
+  ok: '#2e7d32',
+  not_found: '#8a6d00',
+  error: '#c41230',
+  unsupported: '#757575',
+};
+
+export const ETA_PLAN_CHANGED_COLOR = '#c41230';
+
+export const ETA_TRACKING_SECTION_KEY = 'container';

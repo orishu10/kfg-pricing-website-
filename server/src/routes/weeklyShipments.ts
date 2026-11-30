@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { pool } from '../db';
+import { checkShipmentEta } from '../services/etaTracker';
+import { configuredCarriers } from '../services/containerTracking/carriers';
 
 const router = Router();
 
@@ -33,6 +35,10 @@ router.get('/', async (_req: Request, res: Response) => {
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch shipments' });
   }
+});
+
+router.get('/eta-tracking/carriers', (_req: Request, res: Response) => {
+  res.json(configuredCarriers().map((carrier) => ({ code: carrier.code, name: carrier.name, shippingLines: carrier.shippingLines })));
 });
 
 router.get('/:id', async (req: Request, res: Response) => {
@@ -91,6 +97,33 @@ router.delete('/:id', async (req: Request, res: Response) => {
     res.json({ message: 'Shipment deleted' });
   } catch (err) {
     res.status(500).json({ error: 'Failed to delete shipment' });
+  }
+});
+
+router.get('/:id/eta-changes', async (req: Request, res: Response) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, shipment_id, to_char(previous_eta, 'YYYY-MM-DD') AS previous_eta,
+              to_char(new_eta, 'YYYY-MM-DD') AS new_eta, source, detected_at
+         FROM shipment_eta_changes
+        WHERE shipment_id = $1
+        ORDER BY detected_at DESC, id DESC`,
+      [req.params.id],
+    );
+    res.json(result.rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch ETA changes' });
+  }
+});
+
+router.post('/:id/track-eta', async (req: Request, res: Response) => {
+  try {
+    const outcome = await checkShipmentEta(req.params.id);
+    if (!outcome) return res.status(404).json({ error: 'Shipment not found' });
+    const shipment = await pool.query('SELECT * FROM weekly_shipments WHERE id = $1', [req.params.id]);
+    res.json({ result: outcome.result, changed: outcome.change !== null, shipment: shipment.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to check ETA' });
   }
 });
 
