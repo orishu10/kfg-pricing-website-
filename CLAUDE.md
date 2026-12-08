@@ -13,8 +13,7 @@ npm run preview   # Preview production build
 npm test          # Vitest (single run); npm run test:watch for watch mode
 ```
 
-Tests use Vitest and live next to the code as `*.test.ts` (currently
-`utils/xlsx.test.ts`). The pricing calculations in
+Tests use Vitest and live next to the code as `*.test.ts`. The pricing calculations in
 `pages/pricing/utils/helpers.ts` (`derivePricing`) are the highest-value thing
 to cover when touching pricing logic. Run both client and server concurrently
 during development — the Vite dev server proxies `/api` to `localhost:3001`.
@@ -26,7 +25,24 @@ npm run build        # tsc → dist/
 npm run start        # node dist/index.js
 npm run migrate      # apply pending DB migrations (after build)
 npm run migrate:dev  # apply pending DB migrations from source (no build)
+npm run typecheck    # tsc over src and the test files
+npm test             # unit tests (*.test.ts, no database)
+npm run test:integration  # API tests (*.int.test.ts) against a real Postgres
 ```
+
+Integration tests import the Express app from `app.ts` (`index.ts` only starts
+it) and drive it with supertest. `src/test/globalSetup.ts` creates
+`TEST_DB_NAME` (default `kfg_test`) on the `DB_*` server if missing, drops its
+`public` schema and runs every migration. That makes the suite double as a
+fresh-database migration check. It refuses any database name without "test".
+Each file calls `resetData()` from `src/test/fixtures.ts` before every test and
+seeds users/parties with `createUser` / `createPricingParties`.
+
+### Whole repo
+`npm run check` at the root runs everything CI runs. CI (`.github/workflows/ci.yml`)
+runs on every push and PR: client typecheck/lint/test/build, and server
+typecheck/unit/integration/build against a Postgres 16 service container.
+Dependabot (`.github/dependabot.yml`) opens weekly grouped npm update PRs.
 
 ### Database
 Migrations are applied by an idempotent runner (`server/src/migrate.ts`) that
@@ -147,4 +163,5 @@ Apply these to every change; match the surrounding code when in doubt.
 - **Feature folder shape** (mirror `pages/logistics/routes`, `weeklyShipments`, `schedules`): `FeaturePage.tsx` (list/table), `hooks/useFeaturePage.tsx` (React Query + state), `components/FeatureFormPage.tsx` (full-page create/edit form), `utils/consts.ts`, `utils/helpers.ts`.
 - **Data layer.** All server calls go through named functions in `client/src/api/index.ts`; components never call axios directly. Server routes stay parameterized `pool.query` (no ORM) and mirror the existing CRUD shape (`COLUMNS` list, `n()` empty→null helper).
 - **DB changes** are additive migrations (`db/migration_NNN_*.sql`, defensive DDL) + the matching column in `schema.sql`; never edit an applied migration.
-- **Before finishing**, keep it green: `cd client && npx tsc -b && npm run lint`, and `cd server && npx tsc --noEmit`.
+- **Tests with changes.** A bug fix or new server route/rule gets a test: pure logic as `*.test.ts`, API behaviour as `*.int.test.ts`.
+- **Before finishing**, keep it green: `npm run check` from the repo root (same steps as CI).

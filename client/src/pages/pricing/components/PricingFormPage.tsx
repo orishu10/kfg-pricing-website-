@@ -23,7 +23,7 @@ import {
 import {
   derivePricing, pricingToForm, fetchFxRate, routeIncotermPrices,
   symbol, currencyPair, isSameCurrencyPair, exRateUnit, fmtDateTime, to2, to4,
-  byLabel, byRouteNumber, routeLabel,
+  byLabel, byRouteNumber, routeLabel, itemCasesInContainer,
 } from '../utils/helpers';
 import {
   getPricing, getItems, getCustomers, getSuppliers, getRoutes, createPricing, updatePricing,
@@ -195,7 +195,7 @@ export const PricingFormPage = () => {
         unit_weight: it ? to2(it.unit_weight) : '',
         units_in_case: it && it.units_in_case != null ? String(it.units_in_case) : '',
         cases_per_pallet: it && it.cases_per_pallet != null ? String(it.cases_per_pallet) : '',
-        cases_in_fcl: it && it.cases_in_fcl != null ? String(it.cases_in_fcl) : '',
+        cases_in_fcl: itemCasesInContainer(it),
         pack_size: it?.size ?? '',
         supplier_name: it?.supplier_name ?? '',
         description: it?.name ?? '',

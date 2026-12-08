@@ -5,7 +5,7 @@ import {
   type BulkField, type PricingForm,
 } from './consts';
 import {
-  getFxRates, type Pricing, type PricingFieldChange, type PricingHistoryEntry, type Route,
+  getFxRates, type Item, type Pricing, type PricingFieldChange, type PricingHistoryEntry, type Route,
 } from '../../../api';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -36,6 +36,11 @@ export const pricingToForm = (p: Pricing): PricingForm => {
     else out[k] = to2(v as string | number);
   });
   return out;
+};
+
+export const itemCasesInContainer = (item: Item | undefined): string => {
+  const cases = item?.cases_in_fcl ?? item?.cases_in_fcl_palletized;
+  return cases != null ? String(cases) : '';
 };
 
 export const symbol = (currency: string | null | undefined): string =>

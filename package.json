@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "cd client && npm install --include=dev && NODE_OPTIONS=--max-old-space-size=400 npm run build && cd ../server && npm install --include=dev && npm run build",
-    "start": "cd server && npm run migrate && npm run start"
+    "start": "cd server && npm run migrate && npm run start",
+    "check": "cd client && npx tsc -b && npm run lint && npm test && cd ../server && npm run typecheck && npm test && npm run test:integration"
   }
 }
