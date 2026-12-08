@@ -26,4 +26,4 @@ export const ITEM_NUMERIC_FIELDS: (keyof ItemForm)[] = [
   'unit_weight', 'units_in_case', 'cases_per_pallet', 'cases_in_fcl', 'cases_in_fcl_palletized',
 ];
 
-export const ITEM_OPTIONAL_FIELDS: (keyof ItemForm)[] = ['cases_in_fcl_palletized'];
+export const ITEM_OPTIONAL_FIELDS: (keyof ItemForm)[] = ['cases_in_fcl', 'cases_in_fcl_palletized'];
