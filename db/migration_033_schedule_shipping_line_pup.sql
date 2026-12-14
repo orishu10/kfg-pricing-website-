@@ -1,0 +1,3 @@
+ALTER TABLE schedules
+    ADD COLUMN IF NOT EXISTS shipping_line VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS pup           VARCHAR(255);

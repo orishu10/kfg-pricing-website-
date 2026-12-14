@@ -5,7 +5,7 @@ const router = Router();
 
 const CATEGORIES = [
   'incoterms', 'currency_pair', 'country', 'container', 'shipping_line', 'sea_port',
-  'payment_terms', 'brand',
+  'payment_terms', 'brand', 'hs_code', 'loading_location', 'trucking_company',
 ] as const;
 
 type Category = (typeof CATEGORIES)[number];

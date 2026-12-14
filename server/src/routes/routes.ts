@@ -1,27 +1,17 @@
-import express, { Router, Request, Response, NextFunction } from 'express';
+import express, { Router, Request, Response } from 'express';
 import { pool } from '../db';
+import {
+  MAX_FILE_BYTES, contentDisposition, fileTooLargeHandler, safeFilename, uploadMimeType, uploadProblem,
+} from '../services/fileUpload';
 
 const router = Router();
 
 const n = (v: unknown) => (v === '' || v === undefined ? null : v);
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
-const ALLOWED_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'png', 'jpg', 'jpeg'];
-
 const ROUTE_SELECT = `SELECT r.*, f.filename AS file_name, f.size_bytes AS file_size,
                              f.created_at AS file_uploaded_at
                         FROM routes r
                         LEFT JOIN route_files f ON f.route_id = r.id`;
-
-const safeFilename = (value: unknown): string =>
-  String(value ?? '').split(/[\\/]/).pop()!.trim().slice(0, 255);
-
-const extensionOf = (filename: string): string => filename.split('.').pop()!.toLowerCase();
-
-const contentDisposition = (filename: string): string =>
-  `attachment; filename="${filename.replace(/[^ -~]/g, '_')}"; `
-  + `filename*=UTF-8''${encodeURIComponent(filename)}`;
 
 const COLUMNS = [
   'reference', 'agent', 'shipping_line', 'origin', 'destination',
@@ -150,14 +140,9 @@ router.post(
   async (req: Request, res: Response) => {
     const filename = safeFilename(req.query.name);
     const content = req.body;
-    if (!filename) return res.status(400).json({ error: 'A file name is required' });
-    if (!ALLOWED_EXTENSIONS.includes(extensionOf(filename))) {
-      return res.status(400).json({ error: `Allowed file types: ${ALLOWED_EXTENSIONS.join(', ')}` });
-    }
-    if (!Buffer.isBuffer(content) || content.length === 0) {
-      return res.status(400).json({ error: 'The file is empty' });
-    }
-    const mimeType = String(req.query.type || 'application/octet-stream').slice(0, 150);
+    const problem = uploadProblem(filename, content);
+    if (problem) return res.status(400).json({ error: problem });
+    const mimeType = uploadMimeType(req.query.type);
     try {
       const result = await pool.query(
         `INSERT INTO route_files (route_id, filename, mime_type, size_bytes, content, uploaded_by)
@@ -195,11 +180,6 @@ router.delete('/:id/file', async (req: Request, res: Response) => {
   }
 });
 
-router.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
-  if ((err as { type?: string }).type === 'entity.too.large') {
-    return res.status(413).json({ error: 'The file is larger than 10 MB' });
-  }
-  next(err);
-});
+router.use(fileTooLargeHandler);
 
 export default router;

@@ -11,6 +11,16 @@ import { isInWeek, weekStart } from '../../utils/week';
 import { ALL_FIELDS_FORMAT_ID, LAST_FORMAT_STORAGE_KEY } from '../utils/consts';
 import { formatUsageCounts } from '../utils/helpers';
 
+type ApplyFileChanges = (shipmentId: string) => Promise<void>;
+
+interface SavedShipment {
+  shipment: WeeklyShipment;
+  fileError: string;
+}
+
+const errorMessage = (err: unknown, fallback: string) =>
+  (err as { response?: { data?: { error?: string } } }).response?.data?.error || fallback;
+
 export const useWeeklyShipmentsPage = () => {
   const queryClient = useQueryClient();
   const { username } = useAuth();
@@ -48,26 +58,40 @@ export const useWeeklyShipmentsPage = () => {
     setFormError('');
   };
 
-  const handleSaved = (shipment: WeeklyShipment) => {
+  const handleSaved = ({ shipment, fileError }: SavedShipment) => {
     invalidate();
+    queryClient.invalidateQueries({ queryKey: ['shipment-files', shipment.id] });
     if (shipment.etd) setMonday(weekStart(new Date(shipment.etd)));
     closeDialog();
+    if (fileError) {
+      setError(`Shipment ${shipment.id} was saved, but some documents could not be updated: ${fileError}`);
+      return;
+    }
     showToast({ title: `Shipment ${shipment.id} saved` });
   };
 
-  const onFormError = (fallback: string) => (err: unknown) => {
-    const message = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
-    setFormError(message || fallback);
+  const saveWithFiles = async (save: Promise<WeeklyShipment>, applyFileChanges: ApplyFileChanges) => {
+    const shipment = await save;
+    try {
+      await applyFileChanges(shipment.id);
+      return { shipment, fileError: '' };
+    } catch (err) {
+      return { shipment, fileError: errorMessage(err, 'upload failed') };
+    }
   };
 
+  const onFormError = (fallback: string) => (err: unknown) => setFormError(errorMessage(err, fallback));
+
   const createMutation = useMutation({
-    mutationFn: createWeeklyShipment,
+    mutationFn: ({ data, applyFileChanges }: { data: WeeklyShipmentInput; applyFileChanges: ApplyFileChanges }) =>
+      saveWithFiles(createWeeklyShipment(data), applyFileChanges),
     onSuccess: handleSaved,
     onError: onFormError('Failed to create shipment'),
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: WeeklyShipmentInput }) => updateWeeklyShipment(id, data),
+    mutationFn: ({ id, data, applyFileChanges }: { id: string; data: WeeklyShipmentInput; applyFileChanges: ApplyFileChanges }) =>
+      saveWithFiles(updateWeeklyShipment(id, data), applyFileChanges),
     onSuccess: handleSaved,
     onError: onFormError('Failed to update shipment'),
   });
@@ -120,13 +144,18 @@ export const useWeeklyShipmentsPage = () => {
     setDialogOpen(true);
   };
 
-  const submitShipment = (payload: WeeklyShipmentInput) => {
+  const submitShipment = (payload: WeeklyShipmentInput, applyFileChanges: ApplyFileChanges) => {
     setFormError('');
+    setError('');
     if (isEdit && sourceShipment) {
-      updateMutation.mutate({ id: sourceShipment.id, data: { ...payload, updated_by: username ?? '' } });
+      updateMutation.mutate({
+        id: sourceShipment.id, data: { ...payload, updated_by: username ?? '' }, applyFileChanges,
+      });
       return;
     }
-    createMutation.mutate({ ...payload, created_by: username ?? '', updated_by: username ?? '' });
+    createMutation.mutate({
+      data: { ...payload, created_by: username ?? '', updated_by: username ?? '' }, applyFileChanges,
+    });
   };
 
   const handleDelete = (shipment: WeeklyShipment) =>

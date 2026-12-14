@@ -95,11 +95,20 @@ export const ScheduleFormPage = () => {
 
       <FormPanel>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          <Box sx={gridSx(4)}>
+          <Box sx={gridSx(3)}>
             <FormField label="Vessel" value={form.vessel} onChange={set('vessel')} />
             <FormField label="Voyage" value={form.voyage} onChange={set('voyage')} />
+            <FormSelect
+              label="Shipping Line"
+              value={form.shipping_line}
+              onChange={set('shipping_line')}
+              options={options('shipping_line', form.shipping_line)}
+            />
+          </Box>
+          <Box sx={gridSx(3)}>
             <FormSelect label="POL" value={form.pol} onChange={set('pol')} options={options('sea_port', form.pol)} />
             <FormSelect label="POD" value={form.pod} onChange={set('pod')} options={options('sea_port', form.pod)} />
+            <FormSelect label="PUP" value={form.pup} onChange={set('pup')} options={options('sea_port', form.pup)} />
           </Box>
           <Box sx={gridSx(3)}>
             <FormField label="ETD" type="date" value={form.etd} onChange={set('etd')} />

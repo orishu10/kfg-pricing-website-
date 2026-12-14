@@ -10,6 +10,9 @@ const EMPTY_GROUPS: LookupGroups = {
   sea_port: [],
   payment_terms: [],
   brand: [],
+  hs_code: [],
+  loading_location: [],
+  trucking_company: [],
 };
 
 export const useLookups = () => {

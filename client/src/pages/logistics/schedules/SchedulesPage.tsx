@@ -9,8 +9,10 @@ const columns: Column<Schedule>[] = [
   { key: 'id', label: '#', mono: true, align: 'center' },
   { key: 'vessel', label: 'Vessel', sortable: true, render: (r) => r.vessel ?? '' },
   { key: 'voyage', label: 'Voyage', mono: true, render: (r) => r.voyage ?? '' },
+  { key: 'shipping_line', label: 'Shipping Line', sortable: true, render: (r) => r.shipping_line ?? '' },
   { key: 'pol', label: 'POL', render: (r) => r.pol ?? '' },
   { key: 'pod', label: 'POD', render: (r) => r.pod ?? '' },
+  { key: 'pup', label: 'PUP', render: (r) => r.pup ?? '' },
   { key: 'etd', label: 'ETD', sortable: true, value: (r) => r.etd, render: (r) => fmtDate(r.etd) },
   { key: 'eta', label: 'ETA', sortable: true, value: (r) => r.eta, render: (r) => fmtDate(r.eta) },
   { key: 'tt', label: 'TT', render: (r) => r.tt ?? '' },
@@ -35,7 +37,7 @@ export const SchedulesPage = () => {
         exportFileName="schedules"
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search by vessel, voyage or port…"
+        searchPlaceholder="Search by vessel, voyage, line or port…"
         onAdd={() => navigate('/logistics/schedules/new')}
         headerCenter={<WeekSelector monday={monday} onChange={setMonday} />}
         disableFilters

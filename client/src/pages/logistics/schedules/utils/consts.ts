@@ -1,5 +1,5 @@
 export const SCHEDULE_KEYS = [
-  'vessel', 'voyage', 'pol', 'pod', 'etd', 'eta', 'tt',
+  'vessel', 'voyage', 'shipping_line', 'pol', 'pod', 'pup', 'etd', 'eta', 'tt',
   'ddl_con', 'ddl_docs', 'ddl_port',
 ] as const;
 

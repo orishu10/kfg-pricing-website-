@@ -1,7 +1,9 @@
 import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import { ShipmentFieldControl } from '../../logistics/weeklyShipments/components/ShipmentFieldControl';
+import {
+  ShipmentFieldControl, type ShipmentFileControls,
+} from '../../logistics/weeklyShipments/components/ShipmentFieldControl';
 import { EMPTY_SHIPMENT, type ShipmentSectionSpec, type ShipmentSelectableKey } from '../../logistics/weeklyShipments/utils/consts';
 import { fieldGridColumn } from '../../logistics/weeklyShipments/utils/helpers';
 import { sectionSelection, toggleField, toggleSection } from '../utils/helpers';
@@ -9,6 +11,12 @@ import { sectionSelection, toggleField, toggleSection } from '../utils/helpers';
 const previewSetField = () => () => {};
 const previewSetSuppliers = () => {};
 const previewSetRows = () => {};
+const previewFiles: ShipmentFileControls = {
+  entries: () => [],
+  addFile: () => {},
+  removeFile: () => {},
+  openFile: () => {},
+};
 
 interface FormatSectionPickerProps {
   section: ShipmentSectionSpec;
@@ -56,6 +64,7 @@ export const FormatSectionPicker = ({ section, fields, onChange }: FormatSection
               <ShipmentFieldControl
                 spec={spec}
                 form={EMPTY_SHIPMENT}
+                files={previewFiles}
                 setField={previewSetField}
                 setSuppliers={previewSetSuppliers}
                 setRows={previewSetRows}

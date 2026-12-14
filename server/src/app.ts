@@ -14,6 +14,7 @@ import lookupsRouter from './routes/lookups';
 import weeklyShipmentsRouter from './routes/weeklyShipments';
 import shipmentFormatsRouter from './routes/shipmentFormats';
 import schedulesRouter from './routes/schedules';
+import tempLoggersRouter from './routes/tempLoggers';
 import fxRouter from './routes/fx';
 import authRouter from './routes/auth';
 import usersRouter from './routes/users';
@@ -77,6 +78,7 @@ app.use('/api/routes', logisticsAccess, routesRouter);
 app.use('/api/weekly-shipments', logisticsAccess, weeklyShipmentsRouter);
 app.use('/api/shipment-formats', internalAccess, shipmentFormatsRouter);
 app.use('/api/schedules', logisticsAccess, schedulesRouter);
+app.use('/api/temp-loggers', logisticsAccess, tempLoggersRouter);
 app.use('/api/fx', internalAccess, fxRouter);
 
 app.get('/api/health', (_req, res) => {

@@ -5,14 +5,16 @@ import Typography from '@mui/material/Typography';
 import { AppDialog, SectionNav } from '../../../../components';
 import { FormSelect } from '../../components/form';
 import { useShipmentFormOptions } from '../hooks/useShipmentFormOptions';
+import { useShipmentFiles } from '../hooks/useShipmentFiles';
 import { changedFieldCount } from '../../../../utils/forms';
 import { timeAgo } from '../../../../utils/time';
 import {
-  ALL_FIELDS_FORMAT_NAME, EMPTY_SHIPMENT, SHIPMENT_STATUS_OPTIONS, SHIPMENT_STATUS_STYLES,
+  ALL_FIELDS_FORMAT_NAME, CONTAINER_NUMBER_HINT, EMPTY_SHIPMENT, SHIPMENT_STATUS_OPTIONS, SHIPMENT_STATUS_STYLES,
   type ShipmentFieldKey, type ShipmentForm, type ShipmentRowKey,
 } from '../utils/consts';
 import {
-  formToInput, formatFields, sectionFieldCounts, shipmentEyebrow, shipmentSummary, shipmentToForm, visibleSections,
+  formToInput, formatFields, isValidContainerNumber, sectionFieldCounts, shipmentEyebrow, shipmentSummary,
+  shipmentToForm, visibleSections,
 } from '../utils/helpers';
 import type { ShipmentDocumentRow, ShipmentFormat, WeeklyShipment, WeeklyShipmentInput } from '../../../../api';
 import { ShipmentSection } from './ShipmentSection';
@@ -25,7 +27,7 @@ interface ShipmentFormDialogProps {
   error: string;
   saving?: boolean;
   onClose: () => void;
-  onSubmit: (payload: WeeklyShipmentInput) => void;
+  onSubmit: (payload: WeeklyShipmentInput, applyFileChanges: (shipmentId: string) => Promise<void>) => void;
 }
 
 export const ShipmentFormDialog = ({
@@ -34,6 +36,7 @@ export const ShipmentFormDialog = ({
   const { routeOptions } = useShipmentFormOptions();
   const [form, setForm] = useState<ShipmentForm>(EMPTY_SHIPMENT);
   const [activeSectionKey, setActiveSectionKey] = useState('');
+  const [validationError, setValidationError] = useState('');
 
   const sections = visibleSections(formatFields(format));
   const activeSection = sections.find((candidate) => candidate.key === activeSectionKey) ?? sections[0];
@@ -47,8 +50,11 @@ export const ShipmentFormDialog = ({
     if (open) {
       setForm(source ? shipmentToForm(source) : EMPTY_SHIPMENT);
       setActiveSectionKey(sections[0]?.key ?? '');
+      setValidationError('');
     }
   }
+
+  const files = useShipmentFiles(isEdit && source ? source.id : null, formKey);
 
   const setField = (key: ShipmentFieldKey) => (value: string) =>
     setForm((previous) => ({ ...previous, [key]: value }));
@@ -60,12 +66,17 @@ export const ShipmentFormDialog = ({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    onSubmit(formToInput(form, format?.id ?? null));
+    if (!isValidContainerNumber(form.container_number)) {
+      setValidationError(`Container Number must be ${CONTAINER_NUMBER_HINT}`);
+      return;
+    }
+    setValidationError('');
+    onSubmit(formToInput(form, format?.id ?? null), files.applyFileChanges);
   };
 
   const initialForm = source ? shipmentToForm(source) : EMPTY_SHIPMENT;
-  const changedCount = changedFieldCount(form, initialForm);
-  const navItems = sectionFieldCounts(sections, form);
+  const changedCount = changedFieldCount(form, initialForm) + files.changeCount;
+  const navItems = sectionFieldCounts(sections, form, files.draft);
   const summary = shipmentSummary(form);
   const statusStyle = form.status ? SHIPMENT_STATUS_STYLES[form.status] : undefined;
 
@@ -114,7 +125,7 @@ export const ShipmentFormDialog = ({
           <SectionNav items={navItems} activeKey={activeSection?.key ?? ''} onChange={setActiveSectionKey} />
         ) : undefined
       }
-      error={error}
+      error={validationError || error}
       saving={saving}
       changedCount={changedCount}
       lastSavedLabel={
@@ -132,6 +143,7 @@ export const ShipmentFormDialog = ({
           <ShipmentSection
             section={activeSection}
             form={form}
+            files={files}
             setField={setField}
             setSuppliers={setSuppliers}
             setRows={setRows}

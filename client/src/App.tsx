@@ -31,6 +31,8 @@ const WeeklyShipmentsPage = lazy(() => import('./pages/logistics/weeklyShipments
 const WeeklyShipmentsIntPage = lazy(() => import('./pages/logistics/weeklyShipmentsInt/WeeklyShipmentsIntPage'));
 const SchedulesPage = lazy(() => import('./pages/logistics/schedules/SchedulesPage'));
 const ScheduleFormPage = lazy(() => import('./pages/logistics/schedules/components/ScheduleFormPage'));
+const TempLoggersPage = lazy(() => import('./pages/logistics/tempLoggers/TempLoggersPage'));
+const TempLoggerFormPage = lazy(() => import('./pages/logistics/tempLoggers/components/TempLoggerFormPage'));
 const RoutesPage = lazy(() => import('./pages/logistics/routes/RoutesPage'));
 const RouteFormPage = lazy(() => import('./pages/logistics/routes/components/RouteFormPage'));
 
@@ -78,6 +80,9 @@ const router = createBrowserRouter(
             <Route path="/sea-ports" element={<ListsPage category="sea_port" />} />
             <Route path="/payment-terms" element={<ListsPage category="payment_terms" />} />
             <Route path="/brands" element={<ListsPage category="brand" />} />
+            <Route path="/hs-codes" element={<ListsPage category="hs_code" />} />
+            <Route path="/loading-locations" element={<ListsPage category="loading_location" />} />
+            <Route path="/trucking-companies" element={<ListsPage category="trucking_company" />} />
           </Route>
 
           <Route element={<ModuleGuard module="pricing" />}>
@@ -94,6 +99,9 @@ const router = createBrowserRouter(
             <Route path="/logistics/schedules" element={<SchedulesPage />} />
             <Route path="/logistics/schedules/new" element={<ScheduleFormPage />} />
             <Route path="/logistics/schedules/:scheduleId" element={<ScheduleFormPage />} />
+            <Route path="/logistics/temp-loggers" element={<TempLoggersPage />} />
+            <Route path="/logistics/temp-loggers/new" element={<TempLoggerFormPage />} />
+            <Route path="/logistics/temp-loggers/:loggerId" element={<TempLoggerFormPage />} />
             <Route path="/logistics/routes" element={<RoutesPage />} />
             <Route path="/logistics/routes/new" element={<RouteFormPage />} />
             <Route path="/logistics/routes/:routeId" element={<RouteFormPage />} />

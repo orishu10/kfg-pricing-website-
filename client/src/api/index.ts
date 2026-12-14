@@ -389,6 +389,20 @@ export interface WeeklyShipment {
   trucking_charge: N;
   extras: string | null;
 
+  customer_payment_terms: string | null;
+  export_customs_release: boolean;
+  kfg_po_number: string | null;
+  storage: boolean;
+  pickup_date: string | null;
+  freight_payment: string | null;
+  container_value: N;
+  container_value_currency: string | null;
+  bl_fee: N;
+  bl_fee_currency: string | null;
+  warehouse_currency: string | null;
+  trucking_currency: string | null;
+  extras_currency: string | null;
+
   created_by: string | null;
   updated_by: string | null;
   created_at: string;
@@ -409,6 +423,31 @@ export const createWeeklyShipment = async (data: WeeklyShipmentInput) =>
 export const updateWeeklyShipment = async (id: string, data: WeeklyShipmentInput) =>
   (await api.put<WeeklyShipment>(`/weekly-shipments/${id}`, data)).data;
 export const deleteWeeklyShipment = async (id: string) => api.delete(`/weekly-shipments/${id}`);
+
+export interface ShipmentFile {
+  id: number;
+  shipment_id: string;
+  document_type: string;
+  file_name: string;
+  file_size: number;
+  uploaded_by: string | null;
+  created_at: string;
+}
+
+export const getShipmentFiles = async (shipmentId: string) =>
+  (await api.get<ShipmentFile[]>(`/weekly-shipments/${shipmentId}/files`)).data;
+
+export const uploadShipmentFile = async (shipmentId: string, documentType: string, file: File) =>
+  (await api.post<ShipmentFile>(`/weekly-shipments/${shipmentId}/files`, file, {
+    headers: { 'Content-Type': 'application/octet-stream' },
+    params: { document: documentType, name: file.name, type: file.type || 'application/octet-stream' },
+  })).data;
+
+export const downloadShipmentFile = async (shipmentId: string, fileId: number) =>
+  (await api.get(`/weekly-shipments/${shipmentId}/files/${fileId}`, { responseType: 'blob' })).data as Blob;
+
+export const deleteShipmentFile = async (shipmentId: string, fileId: number) =>
+  api.delete(`/weekly-shipments/${shipmentId}/files/${fileId}`);
 
 export interface ShipmentFormat {
   id: number;
@@ -438,8 +477,10 @@ export interface Schedule {
   id: string;
   vessel: string | null;
   voyage: string | null;
+  shipping_line: string | null;
   pol: string | null;
   pod: string | null;
+  pup: string | null;
   etd: string | null;
   eta: string | null;
   tt: string | null;
@@ -463,6 +504,28 @@ export const updateSchedule = async (id: string, data: ScheduleInput) =>
   (await api.put<Schedule>(`/schedules/${id}`, data)).data;
 export const deleteSchedule = async (id: string) => api.delete(`/schedules/${id}`);
 
+export interface TempLogger {
+  id: number;
+  logger_id: string;
+  expiration_date: string | null;
+  issued_to: string | null;
+
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export type TempLoggerInput = Record<string, string | null | undefined>;
+
+export const getTempLoggers = async () => (await api.get<TempLogger[]>('/temp-loggers')).data;
+export const getTempLogger = async (id: string) => (await api.get<TempLogger>(`/temp-loggers/${id}`)).data;
+export const createTempLogger = async (data: TempLoggerInput) =>
+  (await api.post<TempLogger>('/temp-loggers', data)).data;
+export const updateTempLogger = async (id: string, data: TempLoggerInput) =>
+  (await api.put<TempLogger>(`/temp-loggers/${id}`, data)).data;
+export const deleteTempLogger = async (id: number) => api.delete(`/temp-loggers/${id}`);
+
 export interface FxRates {
   USD: number | null;
   EUR: number | null;
@@ -470,7 +533,6 @@ export interface FxRates {
 
 export const getFxRates = async () => (await api.get<FxRates>('/fx')).data;
 
-// Lookup options — editable dropdown lists managed from the DBM > Lists pages.
 export type LookupCategory =
   | 'incoterms'
   | 'currency_pair'
@@ -479,7 +541,10 @@ export type LookupCategory =
   | 'shipping_line'
   | 'sea_port'
   | 'payment_terms'
-  | 'brand';
+  | 'brand'
+  | 'hs_code'
+  | 'loading_location'
+  | 'trucking_company';
 
 export interface LookupOption {
   id: number;

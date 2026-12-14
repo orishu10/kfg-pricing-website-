@@ -25,4 +25,11 @@ export const LIST_CATEGORIES: Record<LookupCategory, ListCategoryConfig> = {
   sea_port: { category: 'sea_port', title: 'Sea Ports', singular: 'sea port', reorderable: true },
   payment_terms: { category: 'payment_terms', title: 'Payment Terms', singular: 'payment term', reorderable: true },
   brand: { category: 'brand', title: 'Brands', singular: 'brand', reorderable: true },
+  hs_code: { category: 'hs_code', title: 'HS Codes', singular: 'HS code', reorderable: true },
+  loading_location: {
+    category: 'loading_location', title: 'Loading Locations', singular: 'loading location', reorderable: true,
+  },
+  trucking_company: {
+    category: 'trucking_company', title: 'Trucking Companies', singular: 'trucking company', reorderable: true,
+  },
 };

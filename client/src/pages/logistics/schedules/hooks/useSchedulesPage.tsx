@@ -38,7 +38,7 @@ export const useSchedulesPage = () => {
       .filter(
         (s) =>
           !q ||
-          [s.vessel, s.voyage, s.pol, s.pod, s.tt, s.id]
+          [s.vessel, s.voyage, s.shipping_line, s.pol, s.pod, s.pup, s.tt, s.id]
             .some((v) => (v ?? '').toLowerCase().includes(q)),
       );
   }, [schedules, monday, search]);

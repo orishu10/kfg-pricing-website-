@@ -7,7 +7,7 @@ export const TEST_PASSWORD = 'correct-horse-battery';
 
 export const resetData = async () => {
   await pool.query(
-    'TRUNCATE users, customers, suppliers, items, pricing, pricing_history RESTART IDENTITY CASCADE',
+    'TRUNCATE users, customers, suppliers, items, pricing, pricing_history, schedules, temp_loggers, weekly_shipments RESTART IDENTITY CASCADE',
   );
 };
 

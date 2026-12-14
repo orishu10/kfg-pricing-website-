@@ -6,7 +6,7 @@ const router = Router();
 const n = (v: unknown) => (v === '' || v === undefined ? null : v);
 
 const COLUMNS = [
-  'vessel', 'voyage', 'pol', 'pod', 'etd', 'eta', 'tt',
+  'vessel', 'voyage', 'shipping_line', 'pol', 'pod', 'pup', 'etd', 'eta', 'tt',
   'ddl_con', 'ddl_docs', 'ddl_port',
 ] as const;
 
